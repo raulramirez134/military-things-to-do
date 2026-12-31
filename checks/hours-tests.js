@@ -1,5 +1,5 @@
 // Unit tests for /hours.js (the shared Open/Closed parser). Used by check-static.js.
-// Each case: [hours string, day (0=Sun), "HH:MM", month (1-12), expected]
+// Each case: [hours string, day (0=Sun), "HH:MM", month (1-12), expected, day of the month (optional)]
 //   expected: true = Open, false = Closed, null = no badge (unsure / unreadable)
 const vm = require("vm");
 const fs = require("fs");
@@ -73,6 +73,29 @@ const CASES = [
   ["Daily 9:00–18:00 (Apr–Oct) · 9:00–17:00 (Nov–Mar)", 2, "17:30", 12, false],
   ["Daily 9:00–18:00 (Apr–Oct) · 9:00–17:00 (Nov–Mar)", 2, "16:30", 1, true],
   ["Tue–Sun 10:00–18:00 (Mar–Oct) · 10:00–17:00 (Nov–Feb)", 1, "12:00", 7, null],
+  ["Daily 9:00–17:00 (Mar 12–Oct 12) · 9:00–15:00 (Oct 13–Mar 11)", 2, "16:00", 10, true, 12],
+  ["Daily 9:00–17:00 (Mar 12–Oct 12) · 9:00–15:00 (Oct 13–Mar 11)", 2, "16:00", 10, false, 13],
+  ["Daily 10:00–16:00 (Nov) · 10:00–18:00 (Apr–Oct) · Closed Dec–Mar", 2, "17:00", 11, false],
+  ["Daily 10:00–16:00 (Nov) · 10:00–18:00 (Apr–Oct) · Closed Dec–Mar", 2, "12:00", 1, false],
+  ["Daily 9:00–17:00 · Closed Dec 30–Jan 3", 2, "12:00", 1, false, 2],
+  ["Daily 9:00–17:00 · Closed Dec 30–Jan 3", 2, "12:00", 1, true, 5],
+  ["Daily 9:00–17:00 · Closed Dec 30–Jan 3", 2, "12:00", 1, null],                // the date isn't given → unsure
+  ["Nov 28–Jan 9: daily 11:00–19:00 · Closed Dec 24–25", 4, "12:00", 12, false, 24],
+  ["Nov 28–Jan 9: daily 11:00–19:00 · Closed Dec 24–25", 4, "12:00", 1, true, 9],
+  ["Nov 28–Jan 9: daily 11:00–19:00 · Closed Dec 24–25", 4, "12:00", 2, null, 9],
+  // a season in front holds until the next one
+  ["Apr–Oct: Mon–Sat 9:00–16:30 · Sun 10:00–16:30 · Nov–Mar: Thu–Sat 9:00–15:00", 3, "12:00", 7, true],
+  ["Apr–Oct: Mon–Sat 9:00–16:30 · Sun 10:00–16:30 · Nov–Mar: Thu–Sat 9:00–15:00", 3, "12:00", 1, null],
+  ["Apr–Oct: Mon–Sat 9:00–16:30 · Sun 10:00–16:30 · Nov–Mar: Thu–Sat 9:00–15:00", 4, "15:30", 1, false],
+  // "Mon–Sat all year, or only Mar–Oct?" and seasons without months → unsure
+  ["Tue–Sat 9:00–17:00 · Sun 12:00–17:00 (Mar–Oct) · Closed Mon", 3, "12:00", 1, null],
+  ["Daily 9:00–19:00 (May–Sep) · 9:00–18:00 (Mar, Apr & Oct) · 9:00–16:00 (Nov–Feb)", 3, "17:00", 12, false],
+  ["Daily 9:00–19:00 (May–Sep) · 9:00–18:00 (Mar, Apr & Oct) · 9:00–16:00 (Nov–Feb)", 3, "17:00", 4, true],
+  ["Mon 12–20 · Tue–Sun 11–20 (seasonal)", 3, "14:00", 12, null],
+  ["Daily 9:00–16:30 (to 16:00 in winter)", 3, "12:00", 12, null],
+  ["Daily 10:00–16:00 (Nov–Mar, closed Dec–Jan)", 3, "12:00", 12, null],
+  ["Wed–Sun 11:30–21:00 (midday break — check Instagram)", 3, "15:30", 7, null],
+  ["Daily 9:30–16:30 (may change for services)", 3, "12:00", 7, true],
   // notes in parentheses are ignored
   ["Mon–Wed & Sun 11:00–21:00 · Fri–Sat 11:00–23:00 (US holidays 15:00–21:00)", 5, "22:00", 7, true],
   ["Mon–Wed 11:00–21:00 · Sun 13:00–21:30 (lunch weekdays 11–13, bar from 13:00)", 0, "20:00", 7, true],
@@ -88,27 +111,27 @@ function loadHours(root) {
   vm.createContext(ctx);
   // const declarations stay in the script scope, so expose what we test
   vm.runInContext(fs.readFileSync(path.join(root, "hours.js"), "utf8") +
-    "\n;this.__h = { parseHoursString, getOpenStatus, getNowInTimeZone };", ctx, { filename: "hours.js" });
+    "\n;this.__h = { parseHoursString, getOpenStatus, getNowInTimeZone, HOURS_UNCERTAINTY_MARKERS, periodContains, SEASON_WORDS, HOLIDAYS, HOLIDAY_REGION, KOREAN_MOON_DAYS, dayNumber, weekdayOf, holidaysOf, holidayOn, holidayFor, openState, openBadge, holidayReason, holidayNotice };", ctx, { filename: "hours.js" });
   return ctx.__h;
 }
 
 function runCases(h) {
   const failures = [];
-  for (const [s, day, hm, month, want] of CASES) {
+  for (const [s, day, hm, month, want, monthDay] of CASES) {
     const [hh, mm] = hm.split(":").map(Number);
     let got;
-    try { got = h.getOpenStatus(s, "UTC", { day, minutes: hh * 60 + mm, month: month - 1 }); }
+    try { got = h.getOpenStatus(s, "UTC", { day, minutes: hh * 60 + mm, month: month - 1, monthDay }); }
     catch (e) { got = "THREW " + e.message; }
     if (got !== want) failures.push(`"${s}" on day ${day} at ${hm} (month ${month}): want ${want}, got ${got}`);
   }
   return { total: CASES.length, failures };
 }
 
-// Every parsed schedule must be sane: 0 ≤ start < end ≤ 48h, days 0–6
+// Every parsed schedule must be sane: 0 ≤ start < end ≤ 48h, days 0–6 and 7 for holidays
 function sanity(parsed) {
   if (!parsed || parsed.type !== "schedule") return null;
   for (const [d, ranges] of Object.entries(parsed.schedule)) {
-    if (!/^[0-6]$/.test(d)) return `bad day index ${d}`;
+    if (!/^[0-7]$/.test(d)) return `bad day index ${d}`;
     for (const r of ranges) {
       const [hs, he] = r, ss = r.length > 2 ? r[2] : hs, se = r.length > 2 ? r[3] : he;
       if (!(ss >= 0 && ss <= hs && se >= he && se <= 48 * 60)) return `odd range ${JSON.stringify(r)}`;
@@ -118,4 +141,7 @@ function sanity(parsed) {
   return null;
 }
 
-module.exports = { CASES, loadHours, runCases, sanity };
+// Can the badge read this text at least in some month of the year? (a ski area has no hours in July)
+const readable = (h, text) => Array.from({ length: 12 }, (_, month) => month).some((month) => h.parseHoursString(text, month, 15) !== null);
+
+module.exports = { CASES, loadHours, runCases, sanity, readable };

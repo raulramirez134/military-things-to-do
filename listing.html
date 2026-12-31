@@ -99,6 +99,8 @@
   }
   .open-badge.open{ background: rgba(91,107,79,0.16); color:#41502f; }
   .open-badge.closed{ background: rgba(168,72,44,0.14); color:#8a3a20; }
+  .open-badge.holiday{ background: rgba(192,138,52,0.2); color:#6b4a10; }
+  .holiday-why{ font-size:13px; color:#69665B; margin-top:4px; }
   .blurb-block{ font-size:15px; line-height:1.6; margin-bottom:24px; }
   .action-row{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:36px; }
 
@@ -272,7 +274,7 @@ const BASE_CONFIG = {
   wiesbaden: { label: "Wiesbaden", hub: "/wiesbaden", dataFile: "data-wiesbaden.js", refWord: "base", unit: "km", timeZone: "Europe/Berlin" },
 };
 
-// Open/Closed parsing (parseHoursString, getOpenStatus, ...) lives in /hours.js — shared by all pages.
+// Open, closed and holidays (openState, openBadge, holidayReason) live in /hours.js — shared by all pages.
 
 // Category icons, pin colours and milesFrom come from /shared.js
 
@@ -337,7 +339,7 @@ function minutesToTimeStr(mins){
 }
 
 function buildOpeningHoursSpec(hoursStr){
-  const parsed = parseHoursString(hoursStr, new Date().getMonth());
+  const parsed = parseHoursString(hoursStr, new Date().getMonth(), new Date().getDate());
   if (!parsed) return undefined; // unparseable — omit rather than guess
   // "closes 21 or 22" style ranges are fine for the badge but too vague for Google — omit
   if (parsed.type === "schedule" && Object.values(parsed.schedule).some(rs => rs.some(r => r.length > 2))) return undefined;
@@ -346,6 +348,7 @@ function buildOpeningHoursSpec(hoursStr){
   }
   const specs = [];
   for (const [dayIdx, ranges] of Object.entries(parsed.schedule)) {
+    if (+dayIdx === HOLIDAYS) continue; // Google only wants weekdays here
     for (const [start, end] of ranges) {
       specs.push({
         "@type": "OpeningHoursSpecification",
@@ -450,12 +453,8 @@ function initPage(){
       : `${place.dist.toFixed(1)} km / ${milesFrom(place.dist)} mi from ${refWordForPlace}`;
   const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}`;
   const callHref = telHref(place.phone);
-  const openStatus = getOpenStatus(place.hours, cfg.timeZone);
-  const openBadge = openStatus === true
-    ? `<span class="open-badge open">● Open now</span>`
-    : openStatus === false
-      ? `<span class="open-badge closed">● Closed now</span>`
-      : "";
+  const openNow = openState(place, baseKey, cfg.timeZone);
+  const holidayWhy = holidayReason(place, baseKey, cfg.timeZone);
 
   document.getElementById("mainContent").innerHTML = `
     <p class="blurb-block">${place.blurb}</p>
@@ -463,7 +462,7 @@ function initPage(){
     <div class="detail-grid">
       <div class="detail-card"><span class="ic">${fieldIcons.address}</span><div><div class="k">Address</div><div class="v">${place.addr}</div></div></div>
       <div class="detail-card"><span class="ic">${fieldIcons.distance}</span><div><div class="k">Distance from ${refWordForPlace}</div><div class="v">${distText}</div></div></div>
-      <div class="detail-card"><span class="ic">${fieldIcons.hours}</span><div><div class="k">Hours</div><div class="v">${place.hours} ${openBadge}</div></div></div>
+      <div class="detail-card"><span class="ic">${fieldIcons.hours}</span><div><div class="k">Hours</div><div class="v">${place.hours} ${openBadge(openNow)}${holidayWhy ? `<div class="holiday-why">${holidayWhy}</div>` : ""}</div></div></div>
       <div class="detail-card"><span class="ic">${fieldIcons.phoneField}</span><div><div class="k">Phone</div><div class="v">${place.phone ? place.phone : "Not listed"}</div></div></div>
     </div>
 

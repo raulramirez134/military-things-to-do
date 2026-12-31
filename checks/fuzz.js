@@ -45,6 +45,19 @@ const text = (t, max) => { let s = ""; for (let i = 0, n = t.pick(max + 1); i < 
     const bad = require("./hours-tests").sanity(H.parseHoursString(s, 6)); must(!bad, `reads it as nonsense: ${bad}`);
   });
 
+  const HD = require("./holidays-tests"), DAY1 = H.dayNumber(2027, 1, 1), SAY = { true: "open", false: "closed", null: "" };
+  await hunt(R, "hours: on a holiday no place is called open or closed unless that is sure, on other days the timetable counts", { runs: 6000 }, (t) => {
+    const [k, p] = (() => { const x = t.of(everything); return [x.baseKey, x]; })(), region = H.HOLIDAY_REGION[k], date = DAY1 + t.pick(1461), day = new Date(date * 864e5), minutes = 5 * t.pick(288);
+    const at = { day: day.getUTCDay(), minutes, month: day.getUTCMonth(), monthDay: day.getUTCDate(), date }, says = H.openState(p, k, "UTC", at), usual = H.getOpenStatus(p.hours, "UTC", at);
+    t.note("place", `${p.name} (${k}${p.onBase ? ", on base" : ""}): ${p.hours}`); t.note("moment", `${day.toISOString().slice(0, 10)} ${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`);
+    const holidays = [0, 1, 2, 3, 4, 5, 6].flatMap((back) => [H.holidayOn(region, date - back), H.holidayOn("US", date - back)]).filter(Boolean);
+    if (!holidays.length) return must(says === SAY[usual], `says "${says}", the timetable says "${SAY[usual]}"`);
+    const onDay = (d) => H.getOpenStatus(p.hours, "UTC", { ...at, day: d }), week = [0, 1, 2, 3, 4, 5, 6].map(onDay), here = H.holidayOn(p.onBase ? "US" : region, date), named = /holiday/i.test(p.hours);
+    if (says === "open") { must(named || week.includes(true), "is called open at an hour when it is never open"); must(!here || !["", "eve"].includes(here.kind) || HD.SURE.test(p.hours), `is called open on ${here && here.name}`); }
+    if (says === "closed") must(named || usual === false || !week.includes(true) || onDay(0) !== true, "is called closed although it may be open");
+    if (says === "holiday") must(H.holidayOn(region, date) || H.holidayOn("US", date), "talks about a holiday on a normal day");
+  });
+
   // ---------- search: what people type must find the place ----------
   const place = (t) => { const k = t.of(keys), p = t.of(pools[k]); t.note("place", `${p.name} (${k})`); return [k, p]; };
   const finds = (q, k, p) => must(S.computeMatches(q, pools[k]).some((x) => x.id === p.id), `typing "${q}" does not find it`);
