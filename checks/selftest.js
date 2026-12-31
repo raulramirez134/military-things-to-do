@@ -157,7 +157,7 @@ function command(kind) {
   const [what, part, only] = kind.split(":"), env = { NO_SAVE: "1", NO_SHRINK: "1", SEED: process.env.SEED || "7", ...(only ? { ONLY: only } : {}) };
   if (what === "quality-warn") return [["checks/check-quality.js"], {}];
   if (what === "fuzz") return [["checks/fuzz.js"], { ...env, ONLY: part }];
-  if (what === "tapping") return [["checks/tapping.js", ...part.split("+")], { ...env, ...(part === "sizes" && only ? { PAGES: only, ONLY: "" } : {}) }];
+  if (what === "tapping") return [["checks/tapping.js", ...part.split("+")], { ...env, ...(/^(sizes|readable)$/.test(part) && only ? { PAGES: only, ONLY: "" } : {}) }];
   if (what === "browser") return [["checks/check-browser.js", part], {}];
   if (what === "suite") return [["checks/suite.js", part], {}];
   if (what === "live") return [["checks/live-proof.js", tmp], {}]; // serves the broken copy as if it were the live site

@@ -1,13 +1,14 @@
 // Bug hunt in a real browser: taps around like a visitor (tabs, search, sort, stars, map, forms, window sizes) in random order and,
 // after EVERY tap, compares the screen with what the data says should be there. A failure is shrunk to the fewest taps that show it.
-// Run: node checks/tapping.js [part ...]    parts: every base, plus listing, search, suggest, bad-day, sizes (default: all of them)
-// RUNS=20 for a longer hunt, ONLY="words in a rule's name" and SEED=123 to narrow, PAGES="/yokota" to limit the sizes part.
+// Run: node checks/tapping.js [part ...]    parts: every base, plus listing, search, suggest, bad-day, sizes, readable (default: all of them)
+// RUNS=20 for a longer hunt, ONLY="words in a rule's name" and SEED=123 to narrow, PAGES="/yokota" to limit sizes and readable.
 const vm = require("vm"), path = require("path"), fs = require("fs"), os = require("os"), cp = require("child_process");
 const { read, loadData, loadBase, hav, Report } = require("./lib"); const cfg = require("./config"); const { hunt, must } = require("./prop"); const { serveSite } = require("./site-server");
 const R = new Report("tapping" + (process.argv[2] ? " / " + process.argv.slice(2).join(" ") : "")), only = process.argv.slice(2), part = (x) => !only.length || only.includes(x), RUNS = +(process.env.RUNS || 4);
 const S = (() => { const c = { localStorage: { getItem: () => null, setItem() {} } }; vm.createContext(c); vm.runInContext(read("shared.js") + "\n;this.x={computeMatches,SEARCH_SYNONYMS,plain,wordsOf,esc}", c); return c.x; })();
 const H = require("./hours-tests").loadHours(path.resolve(__dirname, ".."));
 const LF = path.join(os.tmpdir(), "mtd-leaflet"); if (!fs.existsSync(LF + "/node_modules/leaflet/dist/leaflet.js")) { fs.mkdirSync(LF, { recursive: true }); cp.execSync("npm i --silent --no-audit --no-fund leaflet@1.9.4", { cwd: LF, stdio: "inherit" }); }
+const AXE = path.join(os.tmpdir(), "mtd-axe"); if (part("readable") && !fs.existsSync(AXE + "/node_modules/axe-core/axe.min.js")) { fs.mkdirSync(AXE, { recursive: true }); cp.execSync("npm i --silent --no-audit --no-fund axe-core@4.10.3", { cwd: AXE, stdio: "inherit" }); }
 const NASTY = ["<img src=x onerror=\"window.hacked=1\">", "</div></div>", "\"quoted\"", "it's", "a & b", "<script>window.hacked=1</script>", "🍕", "Käse"];
 
 (async () => {
@@ -26,6 +27,13 @@ const NASTY = ["<img src=x onerror=\"window.hacked=1\">", "</div></div>", "\"quo
     const seen = (e) => e.offsetParent !== null, out = [], w = document.documentElement; if (w.scrollWidth > innerWidth + 1) { const wide = [...document.querySelectorAll("body *")].filter((e) => seen(e) && e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".leaflet-container")).pop(); out.push(`the page scrolls sideways (${w.scrollWidth - innerWidth}px too wide${wide ? `, because of <${wide.tagName.toLowerCase()} class="${wide.className}">` : ""})`); }
     for (const e of document.querySelectorAll(".card-name, .si-name, h1, .section-label, .help-card .h-name, .cat-tab")) { if (!seen(e) || !e.textContent.trim()) continue; const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2, r = e.getBoundingClientRect(), lines = Math.round((r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / lh), chars = e.textContent.trim().length; if (lines > 3 && chars / lines < 6) { out.push(`"${e.textContent.trim().slice(0, 40)}" is squeezed into ${lines} lines (${Math.round(r.width)}px wide)`); break; } }
     for (const c of document.querySelectorAll(".card, .help-card, .sidebar-item")) { if (!seen(c)) continue; const r = c.getBoundingClientRect(); const bad = [...c.querySelectorAll("*")].find((e) => seen(e) && !e.closest("svg") && e.getBoundingClientRect().right > r.right + 1.5 && getComputedStyle(e.parentElement).overflow !== "hidden"); if (bad) { out.push(`"${bad.textContent.trim().slice(0, 40)}" sticks out of its card`); break; } }
+    // nothing lies on top of a text: what is at the middle of a heading, name, button or label must be that text itself (menus and windows that are open don't count)
+    const OPEN = ".base-dropdown, .base-suggest-dropdown, .suggest-dropdown, .ad-overlay, #sharePopover, #reportPopover, .lightbox, .leaflet-container";
+    for (const e of document.querySelectorAll("h1, h2, h3, .card-name, .si-name, .h-name, .cat-tab, .action-btn, .f-submit, .tag, .section-label, .card-blurb, .brief-sub, .eyebrow, .base-name, label, .stats b")) {
+      if (!seen(e) || !e.textContent.trim() || e.closest(OPEN)) continue; const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (r.width < 2 || x < 1 || y < 1 || x > innerWidth - 1 || y > innerHeight - 1) continue;
+      let cut = false; for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflow !== "visible") { const q = a.getBoundingClientRect(); if (x < q.left || x > q.right || y < q.top || y > q.bottom) cut = true; } if (cut) continue; // scrolled out of its own row
+      const top = document.elementFromPoint(x, y); if (top && top !== e && !e.contains(top) && !top.contains(e) && !top.closest(OPEN)) { out.push(`"${e.textContent.trim().slice(0, 40)}" is covered by <${top.tagName.toLowerCase()} class="${top.getAttribute("class") || ""}">`); break; }
+    }
     const text = document.body.innerText; const odd = text.match(/\bundefined\b|\bNaN\b|\[object Object\]|\$\{/); if (odd) out.push(`the page shows "${odd[0]}" to visitors`); if (window.hacked) out.push("typed text ran as code"); return out;
   });
   const healthy = async (site, p) => { must(!p.errs.length, () => `page error: ${p.errs[0]}`); must(!site.state.crashes.length, () => `the server crashed: ${site.state.crashes[0]}`); const l = await layout(p); must(!l.length, l[0]); };
@@ -148,7 +156,16 @@ const NASTY = ["<img src=x onerror=\"window.hacked=1\">", "</div></div>", "\"quo
   // ================= every page at every common screen width: nothing cut off, squeezed or sliding sideways =================
   if (part("sizes")) job("all pages, 7 screen widths", async (site) => {
     const pages = process.env.PAGES ? process.env.PAGES.split(",") : ["/", "/search", "/suggest", "/about", "/privacy", "/terms", "/admin", "/no-such-page", ...Object.values(cfg.bases).flatMap((b) => ["/" + b.guide.replace(".html", ""), "/" + b.page.replace(".html", "")])];
-    for (const u of pages) { const p = await open(site, u); try { for (const w of [320, 360, 390, 600, 768, 1024, 1440]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(30); const l = await layout(p); R.check(!l.length, "screen sizes", `${u} at ${w}px: ${l[0]}`); } R.check(!p.errs.length, "screen sizes", `${u}: page error ${p.errs[0]}`); } finally { await p.context().close(); } }
+    for (const u of pages) { const p = await open(site, u); try { for (const w of [320, 360, 390, 600, 768, 1024, 1440]) { await p.setViewportSize({ width: w, height: 2600 }); await p.waitForTimeout(30); const l = await layout(p); R.check(!l.length, "screen sizes", `${u} at ${w}px: ${l[0]}`); } R.check(!p.errs.length, "screen sizes", `${u}: page error ${p.errs[0]}`); } finally { await p.context().close(); } }
+  });
+  // ================= can everybody read and use it: contrast, labels, button names (the axe rules that matter to visitors) =================
+  if (part("readable")) job("readable", async (site) => {
+    const base = Object.values(cfg.bases).map((b) => "/" + b.page.replace(".html", "")), guides = Object.values(cfg.bases).map((b) => "/" + b.guide.replace(".html", ""));
+    const views = [["/"], ["/search", async (p) => { await p.fill("#searchInput", "food"); await p.keyboard.press("Escape"); }], ["/suggest"], ["/about"], ["/privacy"], ["/terms"], ["/admin", async (p) => p.evaluate(() => { document.getElementById("suggestionsList").style.display = "block"; })], ["/no-such-page"], ["/listing?base=ramstein&id=macaroni-grill"], ["/listing?base=ramstein&id=macaroni-grill", async (p) => { await p.click("#reportOutdatedBtn"); }],
+      ...base.map((u) => [u]), ["/yokota", async (p) => { await p.click('.cat-tab[data-cat="map"]'); }], ["/norfolk", async (p) => { await p.click('.cat-tab[data-cat="favorites"]'); }], ...guides.map((u) => [u])].filter(([u]) => !process.env.PAGES || process.env.PAGES.split(",").includes(u));
+    for (const [u, act] of views) for (const width of [1280, 390]) { const p = await open(site, u, { width }); try { if (act) await act(p); await p.waitForTimeout(150); await p.addScriptTag({ path: AXE + "/node_modules/axe-core/axe.min.js" });
+      const bad = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"], runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] } })).violations.filter((v) => ["serious", "critical"].includes(v.impact) || v.id === "landmark-one-main").map((v) => `${v.help} (${v.nodes.length}×, e.g. ${v.nodes[0].target.join(" ")}${v.id === "color-contrast" ? `: ${(v.nodes[0].any[0] || {}).message || ""}` : ""})`.slice(0, 330)));
+      R.check(!bad.length, "readable", `${u}${act ? " (opened)" : ""} at ${width}px: ${bad[0]}`); } finally { await p.context().close(); } }
   });
   const next = async () => { for (let j; (j = jobs.shift()); ) await j(); };
   await Promise.all(Array.from({ length: Math.max(2, Math.min(6, os.cpus().length)) }, next));
