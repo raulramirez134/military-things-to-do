@@ -156,6 +156,10 @@ async function newPage(b, vp, errs, bad) {
         R.check(got.now.day === wd && got.now.minutes === hh * 60 + mm, S, `clock check: at ${y}-${m}-${d} ${hh}:${String(mm).padStart(2, "0")} ${base.tz} the page thinks it is day ${got.now.day}, minute ${got.now.minutes} (want day ${wd}, minute ${hh * 60 + mm}) — timezone/DST bug`);
         R.check(got.st === want, S, `"${hs}" at ${y}-${m}-${d} ${hh}:${String(mm).padStart(2, "0")} local should be ${want ? "Open" : "Closed"}, page says ${got.st}`);
       }
+      // New Year's Day, 11 in the morning: the date is right, a closed supermarket is not called open, and the page says why
+      await tp.clock.setFixedTime(new Date(wall(base.tz, 2027, 1, 1, 11, 0)));
+      const ny = await tp.evaluate(() => ({ date: getNowInTimeZone(HUB_TIME_ZONE).date, shop: openState({ cat: "grocery", hours: "Mon–Sat 7:00–22:00 · Closed Sun" }, CURRENT_BASE_KEY, HUB_TIME_ZONE), text: holidayNotice(CURRENT_BASE_KEY, HUB_TIME_ZONE) }));
+      R.check(ny.date === Date.UTC(2027, 0, 1) / 864e5 && ny.shop !== "open" && ny.text.includes("New Year's Day"), S, `on New Year's Day at 11:00 the page thinks it is day ${ny.date}, calls a supermarket "${ny.shop}" and says "${ny.text}"`);
       await tp.close();
     }
     // map tab + legend toggle hides pins

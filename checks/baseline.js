@@ -11,7 +11,7 @@ function snapshot() {
   for (const [k, b] of Object.entries(cfg.bases)) {
     const places = loadData(b.data).places, cats = {};
     for (const p of places) cats[p.cat] = (cats[p.cat] || 0) + 1;
-    const hoursOk = H ? places.filter((p) => { try { return H.parseHoursString(p.hours, 6) !== null; } catch (e) { return false; } }).map((p) => p.id).sort() : [];
+    const hoursOk = H ? places.filter((p) => { try { return require("./hours-tests").readable(H, p.hours); } catch (e) { return false; } }).map((p) => p.id).sort() : [];
     out[k] = { total: places.length, cats, ids: places.map((p) => p.id).sort(), hoursOk };
   }
   return out;

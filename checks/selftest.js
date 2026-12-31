@@ -48,6 +48,14 @@ const M = [
   ["hours parser unit regression", "static", () => edit("hours.js", (s) => s.replace('if (part === "weekends" || part === "weekend")', 'if (false)')), /unit tests fail/],
   ["hours parser drops a format for many listings", "static", () => edit("hours.js", (s) => s.replace("spec.split(/\\s*(?:,|&|\\band\\b)\\s*/)", "spec.split(/\\s*,\\s*/)")), /stopped being readable|unit tests fail/],
   ["old inline hours parser pasted back", "static", () => edit("norfolk.html", (s) => s.replace("</body>", "<script>\nfunction parseHoursString(x){ return null; }\n</script>\n</body>")), /defines its own parseHoursString/],
+  ["place on base not marked", "static", () => edit("data-stuttgart.js", (s) => s.replace("dist:0.00, onBase:true,", "dist:0.00,")), /looks like it is on base/],
+  ["base without holidays", "static", () => edit("hours.js", (s) => s.replace('yokota: "JP", ', "")), /no holidays are known for this base/],
+  ["Epiphany forgotten in Stuttgart", "static", () => edit("hours.js", (s) => s.replace('if (state === "BW") on(1, 6, "Epiphany");', "")), /DE-BW 2027: missing 01-06/],
+  ["page decides open or closed without the holidays", "static", () => edit("search.html", (s) => s.replace("openState(p, p.baseKey, BASE_TIME_ZONES[p.baseKey])", 'getOpenStatus(p.hours, BASE_TIME_ZONES[p.baseKey]) ? "open" : ""')), /doesn't know holidays/],
+  ["holiday line missing on the page", "tapping:stuttgart", () => edit("base.js", (s) => s.replace("if(HOLIDAY_TEXT){", "if(false){")), /the line about holidays says/],
+  ["holiday badge hard to read", "tapping:readable:/yokota", () => edit("base.css", (s) => s.replace("color:#6b4a10", "color:#c08a34")), /contrast/],
+  ["listing page doesn't say why", "tapping:listing", () => edit("listing.html", (s) => s.replace('const holidayWhy = holidayReason(place, baseKey, cfg.timeZone);', 'const holidayWhy = "";')), /next to the hours it says/],
+  ["open after closing time on a holiday", "fuzz:holiday", () => edit("hours.js", (s) => s.replace("return [...Object.values(schedule), []];", "return [usual];")), /is called open on/],
   ["page forgets to load hours.js", "static", () => edit("search.html", (s) => s.replace('<script src="/hours.js"></script>', "")), /must load/],
   // ---- base-quality checks (checks/check-quality.js) ----
   ["Q01 share image is not a 1200x630 JPEG", "quality", () => put("og/yokota.jpg", "not a jpeg"), /Q01/],
@@ -175,7 +183,7 @@ if (!process.env.SHARD && !process.env.DRY && list.length > 3) { // share the wo
   list.filter((_, j) => j % n === i).forEach(([name, kind, put, re]) => {
     try { put(); } catch (e) { console.log(`MISSED  ${name}: could not put the mistake in (${e.message})`); missed++; undoAll(); return; }
     if (process.env.DRY) { undoAll(); return; }
-    const [args, env] = command(kind), t = Date.now(), r = cp.spawnSync(process.execPath, args, { cwd: kind.startsWith("live") ? ROOT : tmp, encoding: "utf8", env: { ...process.env, NODE_PATH, ...env }, timeout: 400000, maxBuffer: 1e8 });
+    const [args, env] = command(kind), t = Date.now(), r = cp.spawnSync(process.execPath, args, { cwd: kind.startsWith("live") ? ROOT : tmp, encoding: "utf8", env: { ...process.env, ONLY: "", NODE_PATH, ...env }, timeout: 400000, maxBuffer: 1e8 });
     const out = (r.stdout || "") + (r.stderr || ""), caught = (kind === "quality-warn" || r.status !== 0) && re.test(out); if (!caught) missed++;
     console.log(`${caught ? "caught " : "MISSED "} ${name} (${((Date.now() - t) / 1000).toFixed(0)}s)${caught ? "" : ` — expected ${re} from ${args.join(" ")}\n` + out.split("\n").filter((l) => l.trim()).slice(0, 8).join("\n").slice(0, 1500)}`); undoAll();
   });

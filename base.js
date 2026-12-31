@@ -62,7 +62,14 @@ function starsHTML(p){
 
 const HUB_TIME_ZONE = BASE.tz;
 
-// Open/Closed parsing (parseHoursString, getOpenStatus, ...) lives in /hours.js — shared by all pages.
+// Open, closed and holidays (openState, openBadge, holidayNotice) live in /hours.js — shared by all pages.
+const HOLIDAY_TEXT = holidayNotice(CURRENT_BASE_KEY, HUB_TIME_ZONE); // "" on a normal day
+if(HOLIDAY_TEXT){
+  const note = document.createElement("p");
+  note.className = "holiday-note";
+  note.textContent = HOLIDAY_TEXT;
+  document.getElementById("sortFilterRow").after(note);
+}
 
 // "Near me" — real distance from the visitor's actual location, not the
 // fixed base reference point. Declared here (before cardHTML/render are ever
@@ -92,14 +99,9 @@ function cardHTML(p){
   const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
   const callHref = telHref(p.phone);
   const isFav = isFavorited(CURRENT_BASE_KEY, p.id);
-  const openStatus = getOpenStatus(p.hours, HUB_TIME_ZONE);
-  const openBadge = openStatus === true
-    ? `<span class="open-badge open">● Open now</span>`
-    : openStatus === false
-      ? `<span class="open-badge closed">● Closed now</span>`
-      : "";
+  const openNow = openState(p, CURRENT_BASE_KEY, HUB_TIME_ZONE);
   return `
-    <div class="card" data-cat="${p.cat}" data-placename="${esc(p.name)}" data-placeid="${p.id}"${BASE.areas ? ` data-area="${areaOf(p)}"` : ""} data-openstatus="${openStatus === true ? 'open' : openStatus === false ? 'closed' : ''}">
+    <div class="card" data-cat="${p.cat}" data-placename="${esc(p.name)}" data-placeid="${p.id}"${BASE.areas ? ` data-area="${areaOf(p)}"` : ""} data-openstatus="${openNow}">
       <div class="card-top">
         <div class="name-row">
           <div class="emblem ${p.cat}">${catIcon(p.cat)}</div>
@@ -108,7 +110,7 @@ function cardHTML(p){
         <button class="fav-btn ${isFav ? 'active' : ''}" data-name="${esc(p.name)}" onclick="toggleFavorite('${CURRENT_BASE_KEY}', '${p.id}', this)" aria-label="Save to favorites">★</button>
       </div>
       <div class="tag ${p.cat}">${CAT_LABELS[p.cat]}</div>
-      <div class="card-rating">${starsHTML(p)} ${BASE.areas ? `<span class="area-badge ${areaOf(p)}">${refName(p)}</span> ` : ""}${openBadge}</div>
+      <div class="card-rating">${starsHTML(p)} ${BASE.areas ? `<span class="area-badge ${areaOf(p)}">${refName(p)}</span> ` : ""}${openBadge(openNow)}</div>
       <div class="card-blurb">${esc(p.blurb)}</div>
       <div class="card-addr">${esc(p.addr)}</div>
       <div class="card-meta">
@@ -289,7 +291,7 @@ function applyFilter(){
   emptyState.textContent = active === "favorites" && !anyVisible
     ? "No favorites saved yet — tap the ★ on any listing to save it here."
     : (!anyVisible && anyHiddenByOpenNowOnly)
-      ? "Nothing matching is open right now — try unchecking \"Open now only,\" or check back later."
+      ? (HOLIDAY_TEXT ? "It's a holiday, and nothing matching is sure to be open — try unchecking \"Open now only\" and call ahead." : "Nothing matching is open right now — try unchecking \"Open now only,\" or check back later.")
       : "No matches — try a different search or category.";
   listView.style.display = anyVisible ? "" : "none";
 }

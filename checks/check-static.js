@@ -182,12 +182,20 @@ for (const k of keys) {
   if (H) {
     const t = HT.runCases(H);
     R.check(!t.failures.length, S, `${t.failures.length}/${t.total} Open/Closed unit tests fail: ${t.failures.slice(0, 4).join(" | ")}`);
+    require("./holidays-tests").run(R, H, Object.fromEntries(keys.filter((k) => datas[k]).map((k) => [k, datas[k]])));
     // the shared file is the ONLY copy, and every page that shows badges loads it before its own script
     for (const f of [...keys.map((k) => cfg.bases[k].page), "listing.html", "search.html"]) {
       if (!exists(f)) continue;
-      const h = read(f), tag = h.indexOf('<script src="/hours.js"></script>'), use = h.indexOf("getOpenStatus(");
+      const h = read(f), tag = h.indexOf('<script src="/hours.js"></script>'), use = h.indexOf("openState(");
       R.check(!/function parseHoursString\s*\(/.test(h), f, "defines its own parseHoursString — delete it, the shared /hours.js is the only copy");
       R.check(tag >= 0 && (use < 0 || tag < use), f, 'must load <script src="/hours.js"></script> before its inline script (Open/Closed badges)');
+    }
+    // on base the US holidays count, off base those of the country: every place that looks like it is on base must say so
+    const ON_BASE = /\b(?:air base|flugplatz|on[- ]?(?:base|post)|usag|bldgs?\.?|building,? ?\d+|geb\.? ?\d+|barracks|kaserne|naval station norfolk|camp pendleton|kmcc|ramstein ab|fort (?:bragg|campbell)(?! (?:rd|blvd)))\b/i;
+    for (const k of keys) for (const p of datas[k] ? datas[k].places : []) if (p.dist === 0 || ON_BASE.test(p.addr) || p.onBase !== undefined) R.check(typeof p.onBase === "boolean", k, `${p.id} looks like it is on base ("${p.addr}") — write onBase:true (or onBase:false if it isn't) after dist, it decides which holidays count`);
+    // open or closed is decided in one place, which knows the holidays; the badge is drawn there too
+    for (const f of fs.readdirSync(ROOT).filter((x) => /\.(html|js)$/.test(x) && x !== "hours.js")) {
+      const h = read(f); R.check(!/\bgetOpenStatus\s*\(/.test(h), f, "calls getOpenStatus(), which doesn't know holidays — use openState()"); R.check(!/class="open-badge/.test(h), f, "draws its own Open/Closed badge — use openBadge() from /hours.js");
     }
     // motion layer: self-hosted Lenis then /motion.js on every base page, with the reduced-motion fallback in its CSS
     R.check(exists("lenis.min.js") && exists("motion.js"), S, "lenis.min.js or motion.js is missing");
@@ -201,9 +209,14 @@ for (const k of keys) {
     for (const k of keys) {
       if (!datas[k]) continue; let readable = 0, placeholder = 0;
       for (const p of datas[k].places) {
-        if (/check current hours/i.test(p.hours || "")) { placeholder++; continue; }
-        let parsed; try { parsed = H.parseHoursString(p.hours, 6); } catch (e) { R.fail(k, `hours of ${p.id} crash the parser: ${e.message}`); continue; }
-        if (!parsed) continue; readable++;
+        if (/check current hours/i.test(p.hours || "")) { placeholder++; continue; } if (HT.readable(H, p.hours)) readable++;
+        // a note in brackets is skipped by the badge, so it may not hold anything that changes the hours
+        for (const [, note] of String(p.hours || "").matchAll(/\(([^)]*)\)/g)) {
+          R.check(!/^(?:mon|tue|wed|thu|fri|sat|sun|weekend|weekday)[a-z]*\b.*\d/i.test(note), k, `hours of ${p.id} hide different hours in a note, "(${note})" — write every day out: "${p.hours}"`);
+          R.check(!H.SEASON_WORDS.test(note) || H.HOURS_UNCERTAINTY_MARKERS.some((w) => p.hours.toLowerCase().includes(w)) || H.periodContains(note, 0, 1) !== null, k, `hours of ${p.id}: "(${note})" names a season the site can't read — write months, "(Apr–Oct)": "${p.hours}"`);
+        }
+        let parsed; try { parsed = H.parseHoursString(p.hours, 6, 15); } catch (e) { R.fail(k, `hours of ${p.id} crash the parser: ${e.message}`); continue; }
+        if (!parsed) continue;
         const bad = HT.sanity(parsed); if (bad) R.fail(k, `hours of ${p.id} parse to nonsense (${bad}): "${p.hours}"`);
         if (p.cat !== "bars") for (const m of String(p.hours).matchAll(/(?:^|[^\d:])(\d{1,2})\s*[–-]\s*(\d{1,2})(?![\d:])/g)) {
           const a = +m[1], z = +m[2];

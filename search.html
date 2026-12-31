@@ -111,6 +111,7 @@
   }
   .open-badge.open{ background: rgba(91,107,79,0.16); color:#41502f; }
   .open-badge.closed{ background: rgba(168,72,44,0.14); color:#8a3a20; }
+  .open-badge.holiday{ background: rgba(192,138,52,0.2); color:#6b4a10; }
   .card-blurb{ font-size:13.5px; line-height:1.5; color:#3a3630; }
   .empty-state{ text-align:center; padding:60px 20px; color:#69665B; font-size:14.5px; }
   .empty-state b{ display:block; font-family:'Big Shoulders Display', sans-serif; font-size:20px; color:var(--ink); margin-bottom:8px; }
@@ -197,7 +198,7 @@ const BASE_TIME_ZONES = Object.fromEntries(BASES.map(b => [b.key, b.timeZone]));
 // Each data file declares its own top-level `const places`/`const catLabels`.
 // Loading them as plain <script src> tags on one page would collide, so we
 // fetch each as text and evaluate it inside its own isolated function scope.
-// Open/Closed parsing (parseHoursString, getOpenStatus, ...) lives in /hours.js — shared by all pages.
+// Open, closed and holidays (openState, openBadge) live in /hours.js — shared by all pages.
 
 async function loadBaseData(base){
   const text = await fetch(base.dataFile).then(r => r.text());
@@ -283,12 +284,6 @@ function renderResults(matches, grid, emptyState, resultCount, isFavoritesView){
   const page = matches.slice(0, resultsShown), left = matches.length - page.length;
 
   grid.innerHTML = page.map(p => {
-    const openStatus = getOpenStatus(p.hours, BASE_TIME_ZONES[p.baseKey]);
-    const openBadge = openStatus === true
-      ? `<span class="open-badge open">● Open now</span>`
-      : openStatus === false
-        ? `<span class="open-badge closed">● Closed now</span>`
-        : "";
     const isFav = isFavorited(p.baseKey, p.id);
     return `
     <div class="card">
@@ -300,7 +295,7 @@ function renderResults(matches, grid, emptyState, resultCount, isFavoritesView){
         <div class="card-meta-row">
           <span class="base-badge">${p.baseLabel}</span>
           <span class="cat-badge">${p.catLabel}</span>
-          ${openBadge}
+          ${openBadge(openState(p, p.baseKey, BASE_TIME_ZONES[p.baseKey]))}
         </div>
         <div class="card-blurb">${esc(p.blurb.slice(0, 120))}${p.blurb.length > 120 ? "…" : ""}</div>
       </a>

@@ -1,0 +1,21 @@
+[
+ {
+  "rule": "hours: strange text never crashes the badge",
+  "found": "2026-12-31",
+  "what": "reads it as nonsense: empty range [1440,1440]",
+  "tape": [
+   4,
+   0,
+   0,
+   7,
+   0,
+   1,
+   0,
+   26,
+   0,
+   0,
+   0,
+   0
+  ]
+ }
+]

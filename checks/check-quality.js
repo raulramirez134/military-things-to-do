@@ -257,7 +257,7 @@ for (const k of keys) {
   // Q61 dist is a non-negative number with at most two decimals
   rule(S, "Q61", "dist format", "fail", P.filter((p) => !(typeof p.dist === "number" && p.dist >= 0 && p.dist < 2000 && Math.abs(p.dist * 100 - Math.round(p.dist * 100)) < 1e-6)).map((p) => `${p.name}: ${p.dist}`), "dist value(s) that are negative, huge or have more than 2 decimals");
   // Q62 listing objects don't carry unknown fields (typos like "hour:" silently drop data)
-  const allowed = new Set(["id", "name", "cat", "dist", "lat", "lng", "addr", "blurb", "hours", "phone", "rating", "reviewCount", "area", "url", "website", "tags", "icon"]);
+  const allowed = new Set(["id", "name", "cat", "dist", "lat", "lng", "addr", "blurb", "hours", "phone", "onBase", "rating", "reviewCount", "area", "url", "website", "tags", "icon"]);
   rule(S, "Q62", "unknown field", "warn", P.filter((p) => Object.keys(p).some((f) => !allowed.has(f))).map((p) => `${p.name}: ${Object.keys(p).filter((f) => !allowed.has(f)).join(",")}`), "listing(s) have a field the site does not read");
   // Q63 area (Camp Pendleton) is only north/south, and every Pendleton listing has one
   if (k === "camppendleton") rule(S, "Q63", "pendleton area", "fail", P.filter((p) => p.area !== undefined && !["north", "south"].includes(p.area)).map(nm), "listing(s) have an area other than \"north\" or \"south\" (missing is read as north)"); else R.ok();
