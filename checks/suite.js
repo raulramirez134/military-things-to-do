@@ -12,7 +12,7 @@ const SUITES = [
   quick("static"), quick("quality"), quick("code"), quick("needs"), quick("mistakes"),
   // `sees`: files the check certainly reads. If the list written by trace.js lacks one, that list can't be trusted and nothing is remembered.
   { id: "bug hunt", group: "hunt", run: ["checks/fuzz.js"], sees: ["shared.js", "hours.js", "_worker.js", "data.js"] },
-  ...[...bases, "listing", "search", "suggest", "bad-day", "sizes"].map((k) => ({ id: `tapping ${k}`, group: "hunt", run: ["checks/tapping.js", k], weight: 2, sees: cfg.bases[k] ? [cfg.bases[k].page, cfg.bases[k].data, "base.js"] : ["shared.js", "_worker.js"] })),
+  ...[...bases, "listing", "search", "suggest", "bad-day", "sizes", "readable"].map((k) => ({ id: `tapping ${k}`, group: "hunt", run: ["checks/tapping.js", k], weight: 2, sees: cfg.bases[k] ? [cfg.bases[k].page, cfg.bases[k].data, "base.js"] : ["shared.js", "_worker.js"] })),
   ...engines.flatMap((e) => [...bases, "other-pages"].map((k) => ({ id: `${e} ${k}`, group: "browser", run: ["checks/check-browser.js", k], env: { ENGINE: e }, sees: k === "other-pages" ? ["search.html", "data.js"] : [cfg.bases[k].page, cfg.bases[k].data, "base.js", "listing.html"] }))),
   // the real worker runs in a program of its own that we can't look into, so it depends on everything the site ships
   { id: "worker", group: "worker", run: ["checks/check-worker.js"], weight: 2, also: () => fs.readdirSync(ROOT).filter((f) => fs.statSync(path.join(ROOT, f)).isFile()) },

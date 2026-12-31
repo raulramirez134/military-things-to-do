@@ -31,7 +31,7 @@
   #loginError{ color:var(--rust); font-size:13px; margin-top:8px; min-height:18px; }
 
   #suggestionsList{ display:none; }
-  .count-line{ font-family:'JetBrains Mono', monospace; font-size:13px; color:#6b7268; margin-bottom:20px; }
+  .count-line{ font-family:'JetBrains Mono', monospace; font-size:13px; color:#69665B; margin-bottom:20px; }
   .suggestion-card{
     background:#fff; border:1px solid var(--line); border-radius:4px; padding:18px 20px; margin-bottom:14px;
   }
@@ -46,7 +46,7 @@
   .sc-details{ font-size:14px; line-height:1.55; color:#3b4640; margin-bottom:12px; white-space:pre-wrap; }
   .sc-listing{ font-size:13px; color:#3b4640; margin-bottom:10px; background:var(--parchment-dim); padding:8px 10px; border-radius:3px; }
   .sc-listing a{ color:var(--olive); }
-  .sc-submitter{ font-size:12.5px; color:#6b7268; border-top:1px solid var(--line); padding-top:10px; margin-bottom:12px; }
+  .sc-submitter{ font-size:12.5px; color:#69665B; border-top:1px solid var(--line); padding-top:10px; margin-bottom:12px; }
   .sc-handle-btn{
     font-family:'JetBrains Mono', monospace; font-size:11.5px; text-transform:uppercase; padding:7px 14px;
     border:1px solid var(--line); border-radius:3px; background:var(--parchment-dim); cursor:pointer;
@@ -54,10 +54,10 @@
   .sc-handle-btn:hover{ background: rgba(91,107,79,0.14); }
   .empty-msg{ color:#69665B; font-style:italic; }
   .gas-form{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
-  .gas-form label{ display:flex; flex-direction:column; gap:4px; font-family:'JetBrains Mono', monospace; font-size:11px; text-transform:uppercase; color:#6b7268; }
+  .gas-form label{ display:flex; flex-direction:column; gap:4px; font-family:'JetBrains Mono', monospace; font-size:11px; text-transform:uppercase; color:#69665B; }
   .gas-form input, .gas-form select, .gas-table input{ font-family:'Source Sans 3', sans-serif; font-size:15px; padding:8px 10px; border:1px solid var(--line); border-radius:3px; background:#fff; }
   .gas-table{ border-collapse:collapse; width:100%; max-width:520px; }
-  .gas-table th{ font-family:'JetBrains Mono', monospace; font-size:11px; text-transform:uppercase; color:#6b7268; text-align:left; padding:4px 6px; }
+  .gas-table th{ font-family:'JetBrains Mono', monospace; font-size:11px; text-transform:uppercase; color:#69665B; text-align:left; padding:4px 6px; }
   .gas-table td{ padding:4px 6px; }
   .gas-table input{ width:100%; }
   .gas-liter{ font-family:'JetBrains Mono', monospace; font-size:14px; color:#3b4640; }
@@ -70,10 +70,11 @@
 <meta name="theme-color" content="#182420">
 </head>
 <body>
+<main>
 
   <div id="loginBox">
     <h1>Admin</h1>
-    <p class="mono" style="font-size:12px; color:#6b7268;">Suggested Listings Review</p>
+    <p class="mono" style="font-size:12px; color:#69665B;">Suggested Listings Review</p>
     <input type="password" id="adminPw" placeholder="Admin password" autofocus />
     <button id="loginBtn" type="button">View suggestions</button>
     <div id="loginError"></div>
@@ -116,6 +117,7 @@
     <div class="count-line" id="feedbackCountLine"></div>
     <div id="feedbackCardsContainer"></div>
   </div>
+</main>
 
 <script>
 let adminKey = "";

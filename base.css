@@ -345,7 +345,7 @@
   .card-addr{ font-size:13.5px; color:#5f655d; }
   .card-meta{
     display:flex; flex-wrap:wrap; gap:14px; font-family:'JetBrains Mono', monospace; font-size:12.5px;
-    color:#6b7268; padding-top:8px; border-top:1px dashed var(--line); margin-top:2px;
+    color:#69665B; padding-top:8px; border-top:1px dashed var(--line); margin-top:2px;
   }
   .card-meta .dist{ color:#8c621f; font-weight:600; }
 
@@ -359,9 +359,9 @@
   }
   .action-btn:hover{ background:#fff; border-color:var(--olive); }
   .action-btn svg{ width:13px; height:13px; }
-  .action-btn.disabled{ color:#6b7268; background:transparent; border-style:dashed; pointer-events:none; }
+  .action-btn.disabled{ color:#69665B; background:transparent; border-style:dashed; pointer-events:none; }
 
-  .empty-state{ padding: 60px 20px; text-align:center; color:#7a8078; font-family:'JetBrains Mono', monospace; font-size:13px; }
+  .empty-state{ padding: 60px 20px; text-align:center; color:#69665B; font-family:'JetBrains Mono', monospace; font-size:13px; }
 
   #leafletMap{ width:100%; height:420px; border-radius:4px; border:1px solid var(--line); }
   .map-wrap{ display:flex; gap:16px; align-items:flex-start; }
@@ -426,7 +426,7 @@
   }
   .feedback-wrap p.lead{ font-size:14px; color:#3b4640; margin:0 0 18px; line-height:1.55; }
   .f-row{ margin-bottom:14px; display:flex; flex-direction:column; gap:6px; }
-  .f-row label{ font-family:'JetBrains Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:0.04em; color:#6b7268; }
+  .f-row label{ font-family:'JetBrains Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:0.04em; color:#69665B; }
   .f-row label .hint{ font-size:11px; color:#69665B; font-weight:400; text-transform:none; letter-spacing:normal; }
   .f-row input, .f-row select, .f-row textarea{
     font-family:'Source Sans 3', sans-serif; font-size:14px; padding:10px 12px;
@@ -557,7 +557,7 @@
     background:transparent; cursor:pointer; color: var(--ink);
   }
   .area-tab:hover{ border-color:var(--olive); }
-  .area-tab.active{ background:var(--brass); color:#fff; border-color:var(--brass); }
+  .area-tab.active{ background:var(--brass); color:var(--ink); border-color:var(--brass); }
   .area-badge{
     font-family:'JetBrains Mono', monospace; font-size:9.5px; letter-spacing:0.04em; text-transform:uppercase;
     padding:2px 7px; border-radius:2px; display:inline-block; margin-left:6px;

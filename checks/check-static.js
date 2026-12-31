@@ -234,7 +234,7 @@ for (const f of allPages) {
 
 // ---------- cross-file registration ----------
 // internal links must be clean URLs: "x.html" costs every visitor and crawler a 307 hop
-for (const f of fs.readdirSync(ROOT).filter((f) => f.endsWith(".html") && f !== "404.html")) {
+for (const f of fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"))) {
   const bad = [...read(f).matchAll(/href="(?!https?:)\/?[a-z-]+\.html[^"]*"/g)].map((m) => m[0]);
   R.check(!bad.length, f, `internal link uses .html (use the clean URL): ${bad.slice(0, 3).join(" ")}`);
 }

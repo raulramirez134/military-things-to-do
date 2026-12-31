@@ -487,6 +487,7 @@ function drawMap(){
   // Reference point marker(s): always visible, not part of the legend toggles
   BASE.map.markers.forEach(m=>{
     L.marker(m.at, {
+      title: m.title,
       icon: L.divIcon({ className: '', html: '<div style="background:#182420;width:14px;height:14px;border-radius:50%;border:2px solid #D9A24C;"></div>', iconSize:[14,14] })
     }).addTo(map).bindPopup(`<b>${m.title}</b><br>${m.note}`);
   });
