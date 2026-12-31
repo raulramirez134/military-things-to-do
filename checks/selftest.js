@@ -1,21 +1,25 @@
-// Mutation self-test: breaks a copy of the site in known ways and confirms the suite notices every time.
-// If a mutation is NOT caught, that check has silently stopped working. Run: node checks/selftest.js
+// Proves that the checks work: puts a known mistake into a copy of the site, and the named check must refuse it. Two lists:
+//   M (below)            one mistake per rule of the check suite
+//   checks/mistakes.js   every mistake that really happened, with the rule that now refuses it
+// If one is NOT caught, that rule has silently stopped working. Run: node checks/selftest.js     ONLY="Q4|menu" runs some, DRY=1 only
+// tries whether each mistake can still be put in (after moving code around).
 const fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
-const ROOT = path.resolve(__dirname, "..");
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mtd-selftest-"));
-const copy = () => { fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
-  cp.execSync(`tar -C "${ROOT}" --exclude=.git --exclude=node_modules --exclude=.wrangler -cf - . | tar -C "${tmp}" -xf -`); };
-const edit = (f, fn) => { const p = path.join(tmp, f), s = fs.readFileSync(p, "utf8"), t = fn(s); if (t === s) throw new Error("mutation did nothing: " + f); fs.writeFileSync(p, t); };
+const ROOT = path.resolve(__dirname, ".."), MISTAKES = require("./mistakes");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mtd-selftest-")), before = new Map();
+const copy = () => cp.execSync(`tar -C "${ROOT}" --exclude=.git --exclude=node_modules --exclude=.wrangler -cf - . | tar -C "${tmp}" -xf -`);
+const at = (f) => path.join(tmp, f), keep = (f) => { if (!before.has(f)) before.set(f, fs.existsSync(at(f)) ? fs.readFileSync(at(f)) : null); };
+const put = (f, content) => { keep(f); fs.writeFileSync(at(f), content); };
+const drop = (f) => { keep(f); fs.unlinkSync(at(f)); };
+const text = (f) => fs.readFileSync(at(f), "utf8");
+const edit = (f, fn) => { const s = text(f), t = fn(s); if (t === s) throw new Error("this change did nothing to " + f); put(f, t); };
+const undoAll = () => { for (const [f, c] of before) c === null ? fs.rmSync(at(f), { force: true }) : fs.writeFileSync(at(f), c); before.clear(); };
 const M = [
   ["duplicate listing id", "static", () => edit("data-norfolk.js", (s) => { const ids = [...s.matchAll(/^  \{ id:"([^"]+)"/gm)]; return s.replace(`id:"${ids[5][1]}"`, `id:"${ids[1][1]}"`); }), /duplicate id/],
   ["dist stored in miles", "static", () => edit("data-fortbragg.js", (s) => s.replace(/dist:[0-9.]+/, "dist:0.01")), /dist .* but pin is/],
-  ["leftover other-base hospital", "static", () => edit("yokota.html", (s) => s.replace('id="eventsLabel">', 'id="eventsLabel">Womack ')), /belongs to fortbragg/],
   ["wrong data script", "static", () => edit("humphreys.html", (s) => s.replace('src="data-humphreys.js"', 'src="data.js"')), /loads data scripts/],
-  ["wrong timezone", "static", () => edit("humphreys.html", (s) => s.replace('"Asia/Seoul"', '"Europe/Berlin"')), /HUB_TIME_ZONE/],
-  ["category missing colour", "static", () => edit("yokota.html", (s) => s.replace('legal:"#3f5c6b", ', "")), /no colour in the colour map/],
-  ["category missing from render loop", "static", () => edit("yokota.html", (s) => s.replace('"legal","schools"', '"schools"')), /render-loop/],
-  ["category missing from groups", "static", () => edit("yokota.html", (s) => s.replace(', "legal"],', "],")), /CAT_GROUPS/],
-  ["sitemap entry removed", "static", () => edit("sitemap.xml", (s) => s.replace(/.*id=yokota-ab-legal-office.*\n/, "")), /missing from sitemap/],
+  ["wrong timezone", "static", () => edit("humphreys.html", (s) => s.replace('"Asia/Seoul"', '"Europe/Berlin"')), /BASE\.tz is/],
+  ["category without a place for its cards", "static", () => edit("yokota.html", (s) => s.replace('<div class="grid" data-group="legal" id="grid-legal"></div>', "")), /cards would never render/],
+  ["category missing from groups", "static", () => edit("yokota.html", (s) => s.replace(', "legal"],', "],")), /BASE\.groups/],
   ["3 listings on one pin", "static", () => edit("data-yokota.js", (s) => { let n = 0; return s.replace(/lat:[\d.]+, lng:[\d.]+/g, (m) => (n++ < 3 ? "lat:35.74, lng:139.34" : m)); }), /share the exact pin/],
   ["base switcher entry removed", "static", () => edit("ramstein.html", (s) => s.replace(/<a class="opt" href="\/norfolk">[^\n]*\n/, "")), /base switcher links/],
   ["stats text stale", "static", () => edit("yokota.html", (s) => s.replace(/<b>\d+<\/b> locations/, "<b>81</b> locations")), /stats say 81/],
@@ -23,19 +27,17 @@ const M = [
   ["internal link uses .html", "static", () => edit("about.html", (s) => s.replace('href="/suggest"', 'href="suggest.html"')), /internal link/],
   ["breadcrumb data removed from a guide", "static", () => edit("guide-yokota.html", (s) => s.replace(/<script type="application\/ld\+json">[^\n]*BreadcrumbList[^\n]*<\/script>\n/, "")), /BreadcrumbList/],
   ["search page indexable again", "static", () => edit("search.html", (s) => s.replace('<meta name="robots" content="noindex, follow">', "")), /noindex/],
-  ["wrong Start Guide link", "static", () => edit("humphreys.html", (s) => s.replace(/href="\/guide-humphreys"/, 'href="/guide"')), /Start Guide/],
-  ["base missing from worker", "static", () => edit("_worker.js", (s) => s.replace('"humphreys", "campbell"]', '"humphreys"]')), /VALID_BASE_KEYS/],
-  ["banned tattoo category (Humphreys)", "static", () => edit("data-humphreys.js", (s) => s.replace(/cat:"phone"/, 'cat:"tattoo"')), /banned for humphreys/],
+  ["base missing from worker", "static", () => edit("_worker.js", (s) => s.replace(/\n  campbell: \{[^\n]*/, "")), /LISTING_BASE_CONFIG\.campbell missing/],
+  ["banned tattoo category (Humphreys)", "static", () => edit("data-humphreys.js", (s) => s.replace(/cat:"services"/, 'cat:"tattoo"')), /banned for humphreys/],
   ["canonical with .html", "static", () => edit("about.html", (s) => s.replace(/(rel="canonical" href="[^"]+?)"/, '$1.html"')), /clean URL/],
-  ["JS runtime error on page", "browser:ramstein", () => edit("ramstein.html", (s) => s.replace("const CURRENT_BASE_KEY", "undefinedFunctionCall();\nconst CURRENT_BASE_KEY")), /page errors/],
-  ["card links lose base=", "browser:fortbragg", () => edit("fortbragg.html", (s) => s.replace(/class="card-name" href="\/listing\?base=fortbragg&id=/, 'class="card-name" href="/listing?id=')), /lack base=|page errors|card links/],
+  ["JS runtime error on page", "browser:ramstein", () => edit("ramstein.html", (s) => s.replace("const BASE = {", "undefinedFunctionCall();\nconst BASE = {")), /page errors/],
+  ["card links lose base=", "browser:fortbragg", () => edit("base.js", (s) => s.replace('class="card-name" href="/listing?base=${CURRENT_BASE_KEY}&id=', 'class="card-name" href="/listing?id=')), /lack base=/],
   ["secret committed (Discord webhook)", "static", () => edit("about.html", (s) => s.replace("</body>", "<!-- " + "https://discord.com/api/" + "webhooks/123456789012345678/" + "abcdefghijklmnopqrstuvwxyz0123456789 -->\n</body>")), /Discord webhook/],
   ["private key committed", "static", () => edit("privacy.html", (s) => s.replace("</body>", "<!-- -----BEGIN RSA PRIV" + "ATE KEY----- -->\n</body>")), /private key/],
-  ["listing duplicated under a new id", "static", () => edit("data-yokota.js", (s) => { const m = s.match(/^  \{ id:"([^"]+)".*$/m); return s.replace(m[0], m[0] + "\n" + m[0].replace(`id:"${m[1]}"`, `id:"${m[1]}-copy"`)); }), /duplicate listing|identical blurb/],
   ["same blurb pasted on two listings", "static", () => edit("data-norfolk.js", (s) => { const bl = [...s.matchAll(/blurb:("(?:[^"\\]|\\.)*")/g)]; return s.replace(bl[4][0], "blurb:" + bl[3][1]); }), /identical blurb/],
   ["5 listings deleted by accident", "static", () => edit("data-yokota.js", (s) => { let n = 0; return s.split("\n").filter((l) => !(l.startsWith("  { id:") && n++ < 5)).join("\n"); }), /disappeared since the last ship/],
   ["ad put back into a pop-up", "static", () => edit("norfolk.html", (s) => s.replace('<div class="ad-overlay hidden" id="welcomeOverlay">', '<div class="ad-overlay hidden" id="welcomeOverlay"><ins class="adsbygoogle" data-ad-slot="1"></ins>')), /AdSense unit sits inside a pop-up/],
-  ["All view no longer capped", "browser:humphreys", () => edit("humphreys.html", (s) => s.replace("const CAP_PER_SECTION = 6;", "const CAP_PER_SECTION = 999;")), /sections over 6|Show-all/],
+  ["All view no longer capped", "browser:humphreys", () => edit("base.js", (s) => s.replace("const CAP_PER_SECTION = 6;", "const CAP_PER_SECTION = 999;")), /sections over 6|Show-all/],
   ["worker stops pre-filling base pages", "worker", () => edit("_worker.js", (s) => s.replace("if (!places.length) return passthrough;", "return passthrough;")), /pre-fill every card/],
   ["Google ratings back in the markup", "worker", () => edit("_worker.js", (s) => s.replace("if (place.phone) ld.telephone = place.phone;", "if (place.phone) ld.telephone = place.phone; ld.aggregateRating = { ratingValue: 4 };")), /aggregateRating in the markup/],
   ["listing page loses its no-JS content", "worker", () => edit("_worker.js", (s) => s.replace("html = html.replace('<div class=\"main-col\" id=\"mainContent\"></div>', main);", "")), /description is not in the raw HTML/],
@@ -45,11 +47,10 @@ const M = [
   ["cards never reveal", "browser:yokota", () => edit("motion.js", (s) => s.replace('el.classList.remove("mtd-pending");', "")), /stayed invisible/],
   ["hours parser unit regression", "static", () => edit("hours.js", (s) => s.replace('if (part === "weekends" || part === "weekend")', 'if (false)')), /unit tests fail/],
   ["hours parser drops a format for many listings", "static", () => edit("hours.js", (s) => s.replace("spec.split(/\\s*(?:,|&|\\band\\b)\\s*/)", "spec.split(/\\s*,\\s*/)")), /stopped being readable|unit tests fail/],
-  ["old inline hours parser pasted back", "static", () => edit("norfolk.html", (s) => s.replace("// Open/Closed parsing (parseHoursString", "function parseHoursString(x){ return null; }\n// Open/Closed parsing (parseHoursString")), /defines its own parseHoursString/],
+  ["old inline hours parser pasted back", "static", () => edit("norfolk.html", (s) => s.replace("</body>", "<script>\nfunction parseHoursString(x){ return null; }\n</script>\n</body>")), /defines its own parseHoursString/],
   ["page forgets to load hours.js", "static", () => edit("search.html", (s) => s.replace('<script src="/hours.js"></script>', "")), /must load/],
-  ["12-hour time in hours field", "static", () => edit("data.js", (s) => s.replace('hours:"Mon–Fri 9–18 · Sat 9–17"', 'hours:"Mon–Fri 9–6 · Sat 9–5"')), /12-hour time/],
   // ---- base-quality checks (checks/check-quality.js) ----
-  ["Q01 share image is not a 1200x630 JPEG", "quality", () => fs.writeFileSync(path.join(tmp, "og/yokota.jpg"), "not a jpeg"), /Q01/],
+  ["Q01 share image is not a 1200x630 JPEG", "quality", () => put("og/yokota.jpg", "not a jpeg"), /Q01/],
   ["Q02 page points at another base's share image", "quality", () => edit("humphreys.html", (s) => s.replace("og/humphreys.jpg", "og/yokota.jpg")), /Q02/],
   ["Q03 base missing from run_worker_first", "quality", () => edit("wrangler.jsonc", (s) => s.replace(', "/campbell"', "")), /Q03/],
   ["Q04 base missing from llms.txt", "quality", () => edit("llms.txt", (s) => s.replace("militarythingstodo.com/campbell)", "militarythingstodo.com/campbel)")), /Q04/],
@@ -119,26 +120,65 @@ const M = [
   ["Q78 empty button", "quality", () => edit("privacy.html", (s) => s.replace("</body>", "<button></button></body>")), /Q78/],
   ["Q79 empty alt on a content image", "quality-warn", () => edit("privacy.html", (s) => s.replace("</body>", '<img src="/og/home.jpg" alt=""></body>')), /Q79/],
   ["Q80 admin page becomes indexable", "quality", () => edit("admin.html", (s) => s.replace('<meta name="robots" content="noindex, nofollow">', "")), /Q80/],
-  ["Q81 two pages share a title", "quality", () => edit("terms.html", (s) => { const t = fs.readFileSync(path.join(tmp, "privacy.html"), "utf8").match(/<title>([^<]*)<\/title>/)[1]; return s.replace(/<title>[^<]*<\/title>/, `<title>${t}</title>`); }), /Q81/],
-  ["Q82 two pages share a description", "quality", () => edit("terms.html", (s) => { const d = fs.readFileSync(path.join(tmp, "privacy.html"), "utf8").match(/<meta name="description" content="([^"]*)"/)[1]; return s.replace(/(<meta name="description" content=")[^"]*"/, `$1${d}"`); }), /Q82/],
+  ["Q81 two pages share a title", "quality", () => edit("terms.html", (s) => { const t = text("privacy.html").match(/<title>([^<]*)<\/title>/)[1]; return s.replace(/<title>[^<]*<\/title>/, `<title>${t}</title>`); }), /Q81/],
+  ["Q82 two pages share a description", "quality", () => edit("terms.html", (s) => { const d = text("privacy.html").match(/<meta name="description" content="([^"]*)"/)[1]; return s.replace(/(<meta name="description" content=")[^"]*"/, `$1${d}"`); }), /Q82/],
   ["Q83 duplicate sitemap URL", "quality", () => edit("sitemap.xml", (s) => s.replace(/(  <url><loc>https:\/\/militarythingstodo\.com\/about<\/loc>[^\n]*\n)/, "$1$1")), /Q83/],
   ["Q84 sitemap lists a listing that does not exist", "quality", () => edit("sitemap.xml", (s) => s.replace("</urlset>", "  <url><loc>https://militarythingstodo.com/listing?base=yokota&amp;id=ghost-place</loc></url>\n</urlset>")), /Q84/],
   ["Q85 wrangler.jsonc broken", "quality", () => edit("wrangler.jsonc", (s) => "{ not json " + s), /Q85/],
   ["Q86 manifest icon missing", "quality", () => edit("manifest.json", (s) => s.replace("/icon-192.png", "/icon-missing.png")), /Q86/],
   ["Q87 syntax error in a shipped script", "quality", () => edit("money.js", (s) => s + "\n}}}\n"), /Q87/],
+  // ---- one shared copy, declarations, the code check, the list of mistakes, the memory of suite.js ----
+  ["page loses its BASE block", "static", () => edit("yokota.html", (s) => s.replace("const BASE = {", "const BASIS = {")), /no readable `const BASE/],
+  ["scripts in the wrong order", "static", () => edit("norfolk.html", (s) => s.replace('<script src="/shared.js"></script>\n', "").replace("</body>", '<script src="/shared.js"></script>\n</body>')), /in this order/],
+  ["base page gets styles of its own", "static", () => edit("campbell.html", (s) => s.replace("</head>", "<style>.card{color:red}</style>\n</head>")), /own <style> block/],
+  ["function copied out of shared.js", "static", () => edit("search.html", (s) => s.replace("const RESULTS_STEP = 60;", "function esc(t){ return t; }\nconst RESULTS_STEP = 60;")), /use the shared one/],
+  ["page touches the browser storage directly", "static", () => edit("search.html", (s) => s.replace("const RESULTS_STEP = 60;", 'localStorage.setItem("x", "1");\nconst RESULTS_STEP = 60;')), /readStore/],
+  ["guide keeps its ticks under another base's name", "static", () => edit("guide-norfolk.html", (s) => s.replace('data-base="norfolk"', 'data-base="yokota"')), /data-base="norfolk"/],
+  ["typo in a name", "code", () => edit("base.js", (s) => s.replace("  renderCards();\n} catch", "  renderCard();\n} catch")), /'renderCard' is not defined/],
+  ["script asks for an element that is gone", "code", () => edit("yokota.html", (s) => s.replace('id="legendAllBtn"', 'id="legendAll"')), /#legendAllBtn, which does not exist/],
+  ["syntax error in the shared code", "code", () => edit("shared.js", (s) => s + "\nfunction (\n"), /syntax error/],
+  ["server code uses an unknown name", "code", () => edit("_worker.js", (s) => s.replace("return jsonResponse({ feedback: items }, 200, request);", "return jsonRespons({ feedback: items }, 200, request);")), /jsonRespons/],
+  ["page starts talking to a new server", "needs", () => edit("base.js", (s) => s.replace("function drawMap(){", 'function drawMap(){\n  fetch("https://api.example-weather.com/now");')), /api\.example-weather\.com/],
+  ["page asks for notifications", "needs", () => edit("base.js", (s) => s + '\nif("Notification" in window) Notification.requestPermission();\n'), /notifications/],
+  ["page calls an address the server doesn't have", "needs", () => edit("money.js", (s) => s.replace("/api/gas", "/api/petrol")), /server has nothing there/],
+  ["server stores something nobody wrote down", "needs", () => edit("_worker.js", (s) => s.replace('  await env.REVIEWS_KV.put("feedback", JSON.stringify(items));', '  await env.REVIEWS_KV.put("feedback", JSON.stringify(items));\n  await env.REVIEWS_KV.put(`visitors:${id}`, "1");')), /visitors:\*/],
+  ["server needs a setting nobody wrote down", "needs", () => edit("_worker.js", (s) => s.replace("if (!env.DISCORD_WEBHOOK_URL) return;", "if (!env.DISCORD_WEBHOOK_URL || !env.MAIL_KEY) return;")), /MAIL_KEY/],
+  ["someone else's code edited by hand", "needs", () => edit("lenis.min.js", (s) => s + "\n;1\n"), /is not the 1\.3\.17 we checked/],
+  ["permission on the list that nothing uses any more", "needs", () => edit("listing.html", (s) => s.replace(/navigator\.share/g, "navigator.shareless")), /no longer touches "share sheet"/],
+  ["mistake written down without a proof", "mistakes", () => edit("checks/mistakes.js", (s) => s.replace('drop("ads.txt") },', 'drop("ads.txt") },\n  { id: "no-proof-here", date: "2026-12-31", found: "test entry", what: "Something.", why: "Something.", rule: "Something.", check: "static" },')), /has no proof/],
+  ["a visitor can ping people through the feedback form", "fuzz:forms", () => edit("_worker.js", (s) => s.replace(", allowed_mentions: { parse: [] }", "")), /ping people/],
+  ["a deploy wipes the admin password", "live", () => edit("checks/site-server.js", (s) => s.replace('["ADMIN" + "_KEY"]: "right-key-123",', "")), /missing its setting ADMIN_KEY/],
+  // suite.js skips what a change can't affect; if it ever skipped too much, this broken page would count as "already checked"
+  ["changed code is taken for already checked", "suite:chromium yokota", () => edit("base.js", (s) => s.replace("const CAP_PER_SECTION = 6;", "const CAP_PER_SECTION = 999;")), /sections over 6/],
+  ["changed listing is taken for already checked", "suite:webkit yokota", () => edit("data-yokota.js", (s) => s.replace('cat:"restaurant"', 'cat:"zzz"')), /page broke|page errors|FAIL \[yokota\]/],
 ];
-let missed = 0;
-const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
-for (const [name, kind, mut, re] of M) {
-  if (only && !only.test(name)) continue;
-  copy(); try { mut(); } catch (e) { console.log(`?? ${name}: could not apply mutation (${e.message})`); missed++; continue; }
-  const args = kind === "static" ? ["checks/check-static.js"] : /^quality/.test(kind) ? ["checks/check-quality.js"] : kind === "worker" ? ["checks/check-worker.js"] : ["checks/check-browser.js", kind.split(":")[1]];
-  const r = cp.spawnSync("node", args, { cwd: tmp, encoding: "utf8", env: { ...process.env, NODE_PATH: process.env.NODE_PATH || cp.execSync("npm root -g").toString().trim() }, timeout: 400000 });
-  const out = (r.stdout || "") + (r.stderr || "");
-  const caught = (kind === "quality-warn" ? true : r.status !== 0) && re.test(out);
-  if (!caught) missed++;
-  console.log(`${caught ? "caught " : "MISSED "} ${name}${caught ? "" : "\n" + out.split("\n").slice(0, 6).join("\n")}`);
+// How each kind of proof is run. "tapping:yokota:a feedback" = checks/tapping.js yokota, only the rules whose name contains "a feedback"
+function command(kind) {
+  const [what, part, only] = kind.split(":"), env = { NO_SAVE: "1", NO_SHRINK: "1", SEED: process.env.SEED || "7", ...(only ? { ONLY: only } : {}) };
+  if (what === "quality-warn") return [["checks/check-quality.js"], {}];
+  if (what === "fuzz") return [["checks/fuzz.js"], { ...env, ONLY: part }];
+  if (what === "tapping") return [["checks/tapping.js", ...part.split("+")], { ...env, ...(part === "sizes" && only ? { PAGES: only, ONLY: "" } : {}) }];
+  if (what === "browser") return [["checks/check-browser.js", part], {}];
+  if (what === "suite") return [["checks/suite.js", part], {}];
+  if (what === "live") return [["checks/live-proof.js", tmp], {}]; // serves the broken copy as if it were the live site
+  return [[`checks/check-${what}.js`], {}];
 }
-fs.rmSync(tmp, { recursive: true, force: true });
-console.log(missed ? `\n${missed} mutation(s) not caught — fix the checks` : `\nall ${M.length} mutations caught`);
-process.exit(missed ? 1 : 0);
+const ALL = [...M, ...MISTAKES.map((x) => [`mistake "${x.id}"`, x.check, () => x.putBack({ edit, put, drop, text }), x.says])];
+const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null, list = ALL.filter(([name]) => !only || only.test(name));
+
+if (!process.env.SHARD && !process.env.DRY && list.length > 3) { // share the work between the processor cores
+  const n = Math.max(2, os.cpus().length); let missed = 0, open = n;
+  for (let i = 0; i < n; i++) { const c = cp.spawn(process.execPath, [__filename], { env: { ...process.env, SHARD: `${i}/${n}` }, stdio: ["ignore", "pipe", "inherit"] }); c.stdout.on("data", (d) => process.stdout.write(d)); c.on("close", (code) => { missed += code; if (!--open) { console.log(missed ? `\n${missed} mistake(s) NOT caught: fix the checks` : `\nall ${list.length} mistakes caught`); process.exit(missed ? 1 : 0); } }); }
+  fs.rmSync(tmp, { recursive: true, force: true });
+} else {
+  const [i, n] = (process.env.SHARD || "0/1").split("/").map(Number), NODE_PATH = process.env.NODE_PATH || cp.execSync("npm root -g").toString().trim(); let missed = 0; copy();
+  list.filter((_, j) => j % n === i).forEach(([name, kind, put, re]) => {
+    try { put(); } catch (e) { console.log(`MISSED  ${name}: could not put the mistake in (${e.message})`); missed++; undoAll(); return; }
+    if (process.env.DRY) { undoAll(); return; }
+    const [args, env] = command(kind), t = Date.now(), r = cp.spawnSync(process.execPath, args, { cwd: kind.startsWith("live") ? ROOT : tmp, encoding: "utf8", env: { ...process.env, NODE_PATH, ...env }, timeout: 400000, maxBuffer: 1e8 });
+    const out = (r.stdout || "") + (r.stderr || ""), caught = (kind === "quality-warn" || r.status !== 0) && re.test(out); if (!caught) missed++;
+    console.log(`${caught ? "caught " : "MISSED "} ${name} (${((Date.now() - t) / 1000).toFixed(0)}s)${caught ? "" : ` — expected ${re} from ${args.join(" ")}\n` + out.split("\n").filter((l) => l.trim()).slice(0, 8).join("\n").slice(0, 1500)}`); undoAll();
+  });
+  fs.rmSync(tmp, { recursive: true, force: true }); if (process.env.DRY) console.log(missed ? `${missed} could not be put in` : `all ${list.length} can be put in`);
+  process.exit(Math.min(missed, 100));
+}

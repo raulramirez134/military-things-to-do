@@ -36,4 +36,14 @@ class Report {
     return this.fails.length === 0;
   }
 }
-module.exports = { ROOT, read, exists, loadData, hav, stripDiv, Report };
+// What a base page declares about itself (the `const BASE = {...}` block), as a real object
+function loadBase(html) {
+  const m = html.match(/const BASE = (\{[\s\S]*?\n\});/); if (!m) return null;
+  try { return vm.runInNewContext("(" + m[1] + ")"); } catch (e) { return null; }
+}
+// Icons, colours and search words from /shared.js
+function loadShared() {
+  const c = { localStorage: { getItem: () => null, setItem() {} } }; vm.createContext(c);
+  vm.runInContext(read("shared.js") + "\n;this.x = { CATEGORIES, SEARCH_SYNONYMS };", c, { filename: "shared.js" }); return c.x;
+}
+module.exports = { ROOT, read, exists, loadData, loadBase, loadShared, hav, stripDiv, Report };

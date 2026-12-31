@@ -1,21 +1,24 @@
-# Checks for new bases, new listings and new events
+# Adding a base, places or events
 
-`checks/run.sh all` runs everything below automatically and exits non-zero if anything fails (warnings don't fail).
-`checks/ship.sh <message-file>` runs it, prints what changed since the last ship, and only if everything passes commits → staging → main → waits for the deploy → runs the live check. If the live check fails twice it **rolls main back automatically** (`checks/rollback.sh <merge-sha>` does the same by hand; your work stays on staging).
-`node checks/selftest.js` (add `ONLY="^Q4"` to run just some mutations) breaks a copy of the site 117 ways and confirms the suite notices each one (run it after editing a check).
+`checks/run.sh fast` after every edit (seconds). `checks/ship.sh <message-file>` runs everything and ships: checks → commit → staging → main → waits for the deploy → checks the live site → rolls back by itself if that fails twice (`checks/rollback.sh <merge-sha>` does it by hand; your work stays on staging).
 
-| Command | What it covers |
+| Command | What it does |
 |---|---|
-| `node checks/check-quality.js` | the base-quality checks (Q01–Q31 and Q33–Q87, below); also part of `fast` and `all` |
-| `checks/run.sh fast` | static + quality + headless Chromium (about 1 min) |
-| `checks/run.sh all` | static + quality + Chromium + **WebKit (iPhone Safari)** + Firefox + the real worker running locally (WebKit/Firefox/wrangler auto-install to the temp dir; an engine that can't be installed is skipped with a message) |
-| `checks/run.sh live` | waits for the deploy, then checks the live site |
+| `checks/run.sh fast` | static, quality, code, needs, mistakes: no browser, a few seconds |
+| `checks/run.sh all` | the above + bug hunts + Chromium, WebKit (iPhone Safari) and Firefox + the real worker + the proofs. Skips what your change can't affect; `--fresh` runs all of it (about 17 min) |
+| `checks/run.sh live` | waits for the deploy, compares every live file, then visits the live pages with a real browser |
+| `node checks/suite.js yokota` | everything about one base (any word from a suite's name works) |
+| `node checks/selftest.js` | puts every known mistake into a copy of the site and expects it to be refused. `ONLY="words"` runs some, `DRY=1` only checks that each can still be put in |
+| `node checks/tapping.js yokota` | random visitor on one base. `RUNS=20` for longer, `SEED=…` to repeat a find |
+| `node checks/check-needs.js --list` | what every file contacts, stores and asks for right now |
 
-## When you add a base — do this first
-1. Add it to `checks/config.js` (key, page, data file, guide, timezone, unit, reference point(s), region box, distinctive proper nouns). The suite fails if a `data*.js` or `guide*.html` exists that isn't configured.
-2. Register it in: `_worker.js` (`VALID_BASE_KEYS`, `LISTING_BASE_CONFIG`), `listing.html` (`BASE_CONFIG`), `search.html` (`BASES`), `suggest.html`, `admin.html` (`BASE_LABELS`), `index.html` (base card + status), the base switcher on every base page, `sitemap.xml`.
-3. Add `"/<page>"` to `assets.run_worker_first` in `wrangler.jsonc` (the worker pre-fills the base page for crawlers), add the base to `LISTING_BASE_CONFIG` in `_worker.js` (label, full, refWord, unit, dataFile), make a 1200×630 share image at `og/<key>.jpg`, and add the base to `llms.txt`.
-4. Run `checks/run.sh all` and fix everything red.
+## When you add a base
+1. **Settings**: add it to `checks/config.js` first (key, page, data file, guide, timezone, unit, reference point(s), region box, proper nouns that belong only to it, emergency number, money feed, `army: true` on Army posts) and to `strictBases` in `checks/lists.js`.
+2. **Data**: `data-<key>.js` with `places` and `catLabels`. A new category also needs an entry in `CATEGORIES` and an everyday word in `SEARCH_SYNONYMS` (both in `shared.js`) and its `.tag`/`.emblem` colour in `base.css`.
+3. **Page**: copy the page of the most similar base. It holds no code and no styles, only facts, so change all of them: the head (title, description, addresses, share image, breadcrumb), top bar, intro and drawing, tabs and grids, help cards, events, money box, and the `const BASE = {...}` block (key, timezone, unit, what distances are measured from, map centre and markers, groups).
+4. **Guide**: copy a guide, write it for that base's service and country, set `data-base="<key>"` on `/guide.js`.
+5. **Register** it: `LISTING_BASE_CONFIG` in `_worker.js`, `BASE_CONFIG` in `listing.html`, `BASES` in `search.html`, the dropdown in `suggest.html`, `BASE_LABELS` in `admin.html`, the card on `index.html`, the base switcher on every base page, `run_worker_first` in `wrangler.jsonc`, `sitemap.xml`, `llms.txt`, and a 1200×630 share image at `og/<key>.jpg`.
+6. `checks/run.sh all`, and fix everything red. The checks know every one of these places and name the one you forgot.
 
 ## Base-quality checks (checks/check-quality.js) — run for every new or edited base
 Each failure names its id, e.g. `FAIL [Q07 title length [yokota]]`. FAIL blocks a ship; *warn* is a to-do list.
@@ -88,7 +91,7 @@ Q30–Q31 (strict bases: Stuttgart and Wiesbaden fail; the older bases warn): ev
 | Q63 | Camp Pendleton `area` is only `north` or `south` (missing = north) | FAIL |
 | Q64 | Data file has no BOM, no Windows line endings, ends with a newline | FAIL |
 
-### Extended page & site rules (Q65–Q87)
+### Extended page & site rules (Q65–Q91)
 | Id | Rule | Level |
 |---|---|---|
 | Q65 | Exactly one absolute https canonical per indexable page, no `.html`, no query | FAIL |
@@ -114,26 +117,28 @@ Q30–Q31 (strict bases: Stuttgart and Wiesbaden fail; the older bases warn): ev
 | Q85 | `wrangler.jsonc` parses and has a `name` | FAIL |
 | Q86 | `manifest.json` parses, has a name, and its icons exist | FAIL |
 | Q87 | Shipped `.js` files parse; `hours.js`/`money.js`/`motion.js` have no debug leftovers | FAIL |
+| Q88 | Each base has exactly one drawing: flat, inside the rounded frame, no letters, no shadow or shine, round line ends | FAIL |
+| Q89 | No letters inside any drawing on any page | FAIL |
+| Q90 | `ads.txt` names the same publisher as every page with ads | FAIL |
+| Q91 | The sitemap has the header Google wants and only complete entries; `robots.txt` names its exact address | FAIL |
 
 **Honest limits of Q31/Q58:** a listing's hours can only be as good as its source. Entries with no published schedule (showtimes, tours, chapels, school bell times, open-air sites) are allow-listed in `vagueHoursOk` with a reason; real businesses whose hours simply haven't been looked up stay as warnings until researched.
 
-Per-base facts these use (`emergency`, `money`, optional `addrRe`, shared `dayTripCats` / `essentialCats`) live in `checks/config.js` — fill them in when you add the base.
+Per-base facts these use (`emergency`, `money`, optional `addrRe`, shared `dayTripCats` / `essentialCats`) live in `checks/config.js` (per base) and `checks/lists.js` (shared lists) — fill them in when you add the base.
 
-## What is checked automatically
-**Leftovers from the template copy** — other bases' names/cities/hospitals anywhere on the page or in the data; other bases' reference coordinates; `<script src>` pointing at the wrong data file; `CURRENT_BASE_KEY`; `HUB_TIME_ZONE`; map centre and base marker; stats text ("N locations / M categories"); "Start Guide" link.
-**Wiring** — base registered in the worker, listing page, search, suggest form, admin, homepage; base switcher lists exactly the other bases with exactly one active; every sitemap URL is clean and exists; every listing is in the sitemap; no stale sitemap entries; canonical/og:url have no `.html`; unique titles; every inline script compiles; tags balanced.
-**Categories** — every category with listings has a tab, a grid, a render-loop entry, an icon, a colour, exactly one group; no empty tabs or groups.
-**Data** — valid fields, unique ids, `dist` equals the real km distance from the reference point (dist is ALWAYS km), pins inside the expected region, no 3+ listings on one pin, no placeholder text, ratings sane, phone numbers look like the right country (warning), closed/off-limits businesses never listed (`neverList` in config), banned categories (Humphreys tattoo).
-**Events** — every card has a name, description and "Typical dates"/"Typical schedule"; footnote has "last verified in <Month Year>"; warnings list cards whose dates are all in a past year and a footnote older than 12 months (that's the yearly refresh list).
-**Duplicates** — identical blurbs, same name+address, same name within 100 m (all fail); the same phone number on listings more than 3 km apart, or in two different bases (warnings: a copy-paste error unless it's a shared line).
-**Secrets** — every text file in the repo is scanned for Discord webhooks, private keys, GitHub/AWS/Slack/API tokens and hard-coded admin/Turnstile/password values (fail).
-**Change summary** — `checks/baseline.json` holds the listing ids/counts from the last ship. Each run prints "Yokota +3 listings, legal +3", and fails if more than 3 listings vanished or a whole category emptied (an accidental bulk delete). `ship.sh` refreshes the baseline after a successful run; run `node checks/baseline.js --update` by hand if a big removal was intentional.
-**Open/Closed badge** — fixed-clock tests per base (winter + summer, the midnight hour, a closing time, "Open 24 hours") confirm the timezone/daylight-saving logic; a warning lists hours strings the badge can't read (full list written to the temp dir, path printed).
-The parser lives in ONE shared file, `/hours.js` (every base page, listing.html and search.html load it with `<script src="/hours.js"></script>` before their own script — the static check fails if a page forgets it or pastes its own copy). `checks/hours-tests.js` holds ~65 unit tests that must pass; every listing is run through the parser (nonsense ranges and 12-hour times like "9–6" fail outside bars); and the baseline fails the build if more than 5 listings' hours stop being readable at once. Hours format for new listings: 24-hour times, `·` between groups, e.g. `Mon–Fri 9:00–17:00 · Sat 10–14 · Closed Sun`; `&` for split shifts, `11–20/22` when closing varies, `(Apr–Oct)` for seasonal hours, `Closed weekends & holidays` is fine.
-**Help/emergency cards** — phone numbers shared between bases are listed as warnings (fine for national lines, a bug for a local number copied from another base). Add legitimately shared numbers to `sharedNumbers` in config.
-**In real browsers (Chromium, WebKit and Firefox; desktop and 390px phone)** — no page errors, no failed local requests, map legend toggles == categories with listings, map centred on the base, one card per listing, all card links carry `base=`, every group/sub-tab shows exactly the right cards, Seasonal Events tab, search finds a listing, map view opens, no sideways scrolling, three listing pages per base render the right name/back link/canonical, every arrival-guide checklist saves progress under its own key, homepage/search/other pages load.
-**In the real worker** — per-listing `<title>`/`og:title`/canonical are injected for every base, `/api/*` reaches the worker (not the 404 page), unknown paths 404, no `eval`/`new Function` (forbidden on Workers).
-**Live** — deployed files are byte-identical to local (ignoring Cloudflare's injected script), pages/data/listing previews/sitemap/404/API all behave.
+## What else is checked
+**One copy** (`check-static.js`) — base pages and guides hold no code or styles; nothing from a shared file exists twice; two pages that share half their code are refused; scripts load in the right order.
+**Leftovers from the page it was copied from** — other bases' names, cities, hospitals, coordinates and phone numbers; the wrong data file, timezone, map centre or guide; "post" on a base that isn't an Army post; "N locations / M categories" that don't match the data.
+**Wiring** — the base is registered everywhere (step 5); switcher, homepage and sitemap match; clean addresses; unique titles; balanced tags. Every category with places has a tab, a grid, an icon, a colour, an everyday search word and exactly one group.
+**Data** — valid fields, unique ids, `dist` equals the real distance in km, pins inside the region, no three places on one pin, phone numbers of the right country (warning), closed or off-limits businesses (`neverList` in `checks/lists.js`), identical texts, the same place twice, 12-hour times. Hours: 24-hour times, `·` between groups, e.g. `Mon–Fri 9:00–17:00 · Sat 10–14 · Closed Sun`; `&` for split shifts, `11–20/22` when closing varies, `(Apr–Oct)` for seasons.
+**Events** — name, description, "Typical dates"; warnings list the ones whose dates are all in the past.
+**Accidents** — `checks/baseline.json` remembers the places of the last ship: more than 3 gone, an emptied category or more than 5 unreadable hours at once are refused (`node checks/baseline.js --update` if it was on purpose). Secrets anywhere in the repository are refused.
+**Code** (`check-code.js`) — every page's scripts are read in load order as one program: unknown names, values used before they exist, buttons calling missing functions, elements that aren't there.
+**Touch** (`check-needs.js`) — servers, addresses, storage, permissions and settings that `checks/needs.js` doesn't list; libraries without a fixed version; a privacy page that doesn't say so.
+**Bug hunts** (`fuzz.js`, `tapping.js`) — random opening hours, searches, phone numbers, reviews and broken requests; a random visitor who taps, types, sorts and resizes on every base while each screen is compared with the data; every page at seven widths; lost connection, blocked storage, blocked third parties. A find is shrunk to the shortest example and kept in `checks/found-bugs.json`.
+**Browsers** (`check-browser.js`) — tabs, groups, search, areas, map, legend, clock and timezone, listing pages with QR code, guides, on Chromium, WebKit and Firefox.
+**Worker** (`check-worker.js`) — the real worker: titles and previews per listing, pre-filled pages, `/api/*`, 404s.
+**Mistakes** (`mistakes.js`) — everything that ever went wrong, each with its rule and a proof that the rule still works.
 
 ## Things only a human/research pass can check (do these by hand)
 - Every new listing has a second source for hours/address/phone; pins are real (address geocoded, or flagged approximate in the blurb). Never invent hours, phone numbers or ratings (`rating:null, reviewCount:0` for new listings).

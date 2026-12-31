@@ -148,75 +148,20 @@
     </div>
   </footer>
 
+<script src="/shared.js"></script>
 <script>
-window.onTurnstileSuccess = function(){
-  document.getElementById("sSubmit").disabled = false;
-};
-window.turnstileWidgetId = null;
-function tryRenderTurnstile(){
-  if (window.turnstileWidgetId !== null) return;
-  const el = document.getElementById("turnstile-widget");
-  if (el && typeof turnstile !== "undefined" && turnstile.render) {
-    window.turnstileWidgetId = turnstile.render(el, {
-      sitekey: "0x4AAAAAAES5Rg7OaO37hy9p",
-      callback: window.onTurnstileSuccess,
-    });
-  } else {
-    setTimeout(tryRenderTurnstile, 150);
-  }
-}
-tryRenderTurnstile();
-
-document.getElementById("suggestForm").addEventListener("submit", async (e) => {
+const suggestForm = document.getElementById("suggestForm"), suggestButton = document.getElementById("sSubmit"), suggestMsg = document.getElementById("sMsg");
+const suggestHuman = humanCheck("turnstile-widget", suggestButton, suggestMsg);
+suggestForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  const submitBtn = document.getElementById("sSubmit");
-  const msgEl = document.getElementById("sMsg");
-  const base = document.getElementById("sBase").value;
-  const name = document.getElementById("sName").value.trim();
-  const category = document.getElementById("sCategory").value.trim();
-  const details = document.getElementById("sDetails").value.trim();
-  const submitterName = document.getElementById("sSubmitterName").value.trim();
-  const submitterContact = document.getElementById("sSubmitterContact").value.trim();
-  const turnstileToken = (typeof turnstile !== "undefined" && window.turnstileWidgetId !== null) ? turnstile.getResponse(window.turnstileWidgetId) : "";
-
-  if (!base || !name) {
-    msgEl.textContent = "Please select a base and enter a name.";
-    msgEl.className = "form-msg error";
-    return;
-  }
-  if (!turnstileToken) {
-    msgEl.textContent = "Please complete the verification challenge above.";
-    msgEl.className = "form-msg error";
-    return;
-  }
-
-  submitBtn.disabled = true;
-  msgEl.textContent = "Submitting…";
-  msgEl.className = "form-msg";
-
-  try {
-    const res = await fetch("/api/suggestions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ base, name, category, details, submitterName, submitterContact, turnstileToken }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      msgEl.textContent = data.error || "Something went wrong — try again.";
-      msgEl.className = "form-msg error";
-      if (typeof turnstile !== "undefined" && window.turnstileWidgetId !== null) turnstile.reset(window.turnstileWidgetId);
-      submitBtn.disabled = true;
-    } else {
-      msgEl.textContent = "Thanks! Your suggestion has been submitted for review.";
-      msgEl.className = "form-msg ok";
-      document.getElementById("suggestForm").reset();
-      if (typeof turnstile !== "undefined" && window.turnstileWidgetId !== null) turnstile.reset(window.turnstileWidgetId);
-      submitBtn.disabled = true;
-    }
-  } catch {
-    msgEl.textContent = "Couldn't reach the server — check your connection and try again.";
-    msgEl.className = "form-msg error";
-  }
+  const field = (id) => document.getElementById(id).value.trim();
+  if (!field("sBase") || !field("sName")) { formMessage(suggestMsg, "Please select a base and enter a name.", "error"); return; }
+  sendForm({
+    human: suggestHuman, button: suggestButton, msg: suggestMsg, url: "/api/suggestions",
+    body: { base: field("sBase"), name: field("sName"), category: field("sCategory"), details: field("sDetails"), submitterName: field("sSubmitterName"), submitterContact: field("sSubmitterContact") },
+    busy: "Submitting…", done: "Thanks! Your suggestion has been submitted for review.",
+    onSent: () => suggestForm.reset(),
+  });
 });
 </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "accc7ee5b3ea402cabc45138d3ff02bf"}'></script><!-- End Cloudflare Web Analytics -->

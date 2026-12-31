@@ -8,6 +8,23 @@
 // this comes from the Turnstile widget you created in the Cloudflare dashboard.
 // Only you know these values; they're never sent to the browser.
 
+// Every base the site knows. Adding a base here is what makes the forms, listing pages and base pages accept it.
+const LISTING_BASE_CONFIG = {
+  ramstein: { label: "Ramstein", full: "Ramstein Air Base", refWord: "gate", unit: "km", dataFile: "data.js" },
+  fortbragg: { label: "Fort Bragg", full: "Fort Bragg", refWord: "post", unit: "mi", dataFile: "data-fortbragg.js" },
+  camppendleton: { label: "Camp Pendleton", full: "Camp Pendleton", refWord: "base", unit: "mi", dataFile: "data-camppendleton.js" },
+  yokota: { label: "Yokota", full: "Yokota Air Base", refWord: "base", unit: "km", dataFile: "data-yokota.js" },
+  norfolk: { label: "Naval Station Norfolk", full: "Naval Station Norfolk", refWord: "gate", unit: "mi", dataFile: "data-norfolk.js" },
+  humphreys: { label: "Camp Humphreys", full: "Camp Humphreys", refWord: "gate", unit: "km", dataFile: "data-humphreys.js" },
+  campbell: { label: "Fort Campbell", full: "Fort Campbell", refWord: "gate", unit: "mi", dataFile: "data-campbell.js" },
+  stuttgart: { label: "Stuttgart", full: "USAG Stuttgart", refWord: "base", unit: "km", dataFile: "data-stuttgart.js" },
+  wiesbaden: { label: "Wiesbaden", full: "USAG Wiesbaden", refWord: "base", unit: "km", dataFile: "data-wiesbaden.js" },
+};
+const VALID_BASE_KEYS = Object.keys(LISTING_BASE_CONFIG);
+
+// Stamped by checks/ship.sh with a fingerprint of this file, so the check after a deploy knows whether the new server code is really live
+const VERSION = "6e9cbb3e0fd1";
+
 const MAX_REVIEWS_PER_LISTING = 200;
 const MAX_TEXT_LENGTH = 1000;
 const MAX_NAME_LENGTH = 60;
@@ -19,14 +36,14 @@ const ALLOWED_PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/we
 // Basic automatic filter — blocks the most obvious profanity/slurs outright.
 // This is a first line of defense, not a complete solution; you can still
 // remove anything that slips through using the admin removal feature.
+// Whole words only. Matching inside words refused honest reviews: "spicy", "grape", "scraped", "suspicious", "therapeutic".
 const BLOCKED_WORDS = [
-  "fuck", "shit", "bitch", "asshole", "cunt", "faggot", "retard", "nigger", "nigga",
-  "whore", "slut", "rape", "kike", "spic", "chink", "tranny",
+  /\b(?:mother|bull|horse|dumb|dip)?(?:fuck|shit(?!ake|ake\b))\w*/i, /\bbitch(?:es|y|ing)?\b/i, /\bass+holes?\b/i, /\bcunts?\b/i, /\bfag(?:got)?s?\b/i, /\bretard(?:s|ed)?\b/i,
+  /\bnigg(?:er|a)s?\b/i, /\bwhores?\b/i, /\bslut(?:s|ty)?\b/i, /\brap(?:e|ed|es|ist|ists|ing)\b/i, /\bkikes?\b/i, /\bspics?\b/i, /\bchinks?\b/i, /\btrann(?:y|ies)\b/i,
 ];
 
 function containsBlockedWords(str) {
-  const lower = str.toLowerCase();
-  return BLOCKED_WORDS.some(word => lower.includes(word));
+  return BLOCKED_WORDS.some(word => word.test(str));
 }
 
 function corsHeaders(request) {
@@ -46,6 +63,16 @@ function jsonResponse(data, status = 200, request = null) {
       ...(request ? corsHeaders(request) : {}),
     },
   });
+}
+
+// The form data sent to us, or null when it isn't a JSON object ("null", a list, half a file…)
+async function readJson(request) {
+  try {
+    const body = await request.json();
+    return body && typeof body === "object" && !Array.isArray(body) ? body : null;
+  } catch {
+    return null;
+  }
 }
 
 async function verifyTurnstile(token, ip, env) {
@@ -194,12 +221,8 @@ async function handleDeleteReview(request, env) {
     return jsonResponse({ error: "Admin removal isn't set up yet (ADMIN_KEY secret missing)." }, 503, request);
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON" }, 400, request);
-  }
+  const body = await readJson(request);
+  if (!body) return jsonResponse({ error: "Invalid JSON" }, 400, request);
 
   const id = (body.id || "").toString();
   const date = (body.date || "").toString();
@@ -233,7 +256,6 @@ async function handleDeleteReview(request, env) {
 
 const MAX_SUGGESTIONS_STORED = 500;
 const MAX_SUGGESTION_FIELD_LENGTH = 500;
-const VALID_BASE_KEYS = ["ramstein", "fortbragg", "camppendleton", "yokota", "norfolk", "humphreys", "campbell", "stuttgart", "wiesbaden"];
 
 // Owner notification via Discord webhook — best-effort only. If the webhook
 // isn't configured yet, or Discord is briefly unreachable, this never blocks
@@ -244,7 +266,7 @@ async function notifyDiscord(message, env) {
     await fetch(env.DISCORD_WEBHOOK_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: message }),
+      body: JSON.stringify({ content: message, allowed_mentions: { parse: [] } }), // a visitor typing "@everyone" must not ping anyone
     });
   } catch {
     // Notification failures should never affect the actual submission.
@@ -267,12 +289,8 @@ async function handlePostSuggestion(request, env) {
     await env.REVIEWS_KV.put(rateLimitKey, String(count + 1), { expirationTtl: 3600 });
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON" }, 400, request);
-  }
+  const body = await readJson(request);
+  if (!body) return jsonResponse({ error: "Invalid JSON" }, 400, request);
 
   const turnstileResult = await verifyTurnstile(body.turnstileToken, ip, env);
   if (!turnstileResult.ok) {
@@ -340,12 +358,8 @@ async function handleMarkSuggestionHandled(request, env) {
   if (!env.ADMIN_KEY) {
     return jsonResponse({ error: "Admin access isn't set up yet (ADMIN_KEY secret missing)." }, 503, request);
   }
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON" }, 400, request);
-  }
+  const body = await readJson(request);
+  if (!body) return jsonResponse({ error: "Invalid JSON" }, 400, request);
   const adminKey = (body.adminKey || "").toString();
   const id = (body.id || "").toString();
   if (adminKey !== env.ADMIN_KEY) {
@@ -388,12 +402,8 @@ async function handlePostFeedback(request, env) {
     await env.REVIEWS_KV.put(rateLimitKey, String(count + 1), { expirationTtl: 3600 });
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON" }, 400, request);
-  }
+  const body = await readJson(request);
+  if (!body) return jsonResponse({ error: "Invalid JSON" }, 400, request);
 
   const turnstileResult = await verifyTurnstile(body.turnstileToken, ip, env);
   if (!turnstileResult.ok) {
@@ -463,12 +473,8 @@ async function handleMarkFeedbackHandled(request, env) {
   if (!env.ADMIN_KEY) {
     return jsonResponse({ error: "Admin access isn't set up yet (ADMIN_KEY secret missing)." }, 503, request);
   }
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON" }, 400, request);
-  }
+  const body = await readJson(request);
+  if (!body) return jsonResponse({ error: "Invalid JSON" }, 400, request);
   const adminKey = (body.adminKey || "").toString();
   const id = (body.id || "").toString();
   if (adminKey !== env.ADMIN_KEY) {
@@ -486,17 +492,6 @@ async function handleMarkFeedbackHandled(request, env) {
   return jsonResponse({ ok: true }, 200, request);
 }
 
-const LISTING_BASE_CONFIG = {
-  ramstein: { label: "Ramstein", full: "Ramstein Air Base", refWord: "gate", unit: "km", dataFile: "data.js" },
-  fortbragg: { label: "Fort Bragg", full: "Fort Bragg", refWord: "post", unit: "mi", dataFile: "data-fortbragg.js" },
-  camppendleton: { label: "Camp Pendleton", full: "Camp Pendleton", refWord: "base", unit: "mi", dataFile: "data-camppendleton.js" },
-  yokota: { label: "Yokota", full: "Yokota Air Base", refWord: "base", unit: "km", dataFile: "data-yokota.js" },
-  norfolk: { label: "Naval Station Norfolk", full: "Naval Station Norfolk", refWord: "gate", unit: "mi", dataFile: "data-norfolk.js" },
-  humphreys: { label: "Camp Humphreys", full: "Camp Humphreys", refWord: "gate", unit: "km", dataFile: "data-humphreys.js" },
-  campbell: { label: "Fort Campbell", full: "Fort Campbell", refWord: "gate", unit: "mi", dataFile: "data-campbell.js" },
-  stuttgart: { label: "Stuttgart", full: "USAG Stuttgart", refWord: "base", unit: "km", dataFile: "data-stuttgart.js" },
-  wiesbaden: { label: "Wiesbaden", full: "USAG Wiesbaden", refWord: "base", unit: "km", dataFile: "data-wiesbaden.js" },
-};
 const SITE = "https://militarythingstodo.com";
 
 // schema.org type per category (same map listing.html uses)
@@ -931,12 +926,11 @@ async function handleGetRates(request, env) {
 // ---- Exchange (on-post) gas prices — entered by the site owner in admin.html ----
 // The Exchange no longer publishes overseas pump prices in a readable feed, so the owner
 // types them in from the pump sign / Exchange posts. Stored per base in KV.
-const GAS_BASES = ["ramstein", "fortbragg", "camppendleton", "yokota", "norfolk", "humphreys", "campbell", "stuttgart", "wiesbaden"];
 const LITERS_PER_GALLON = 3.785411784;
 
 async function handleGetGas(request, env) {
   const base = new URL(request.url).searchParams.get("base") || "";
-  if (!GAS_BASES.includes(base)) return jsonResponse({ error: "Unknown base" }, 400, request);
+  if (!VALID_BASE_KEYS.includes(base)) return jsonResponse({ error: "Unknown base" }, 400, request);
   if (!env.REVIEWS_KV) return jsonResponse({ prices: [] }, 200, request);
   let data = null;
   try { data = JSON.parse((await env.REVIEWS_KV.get(`gas:${base}`)) || "null"); } catch { data = null; }
@@ -949,11 +943,11 @@ async function handleGetGas(request, env) {
 async function handlePostGas(request, env) {
   if (!env.REVIEWS_KV) return jsonResponse({ error: "Storage isn't set up yet (REVIEWS_KV binding missing)." }, 503, request);
   if (!env.ADMIN_KEY) return jsonResponse({ error: "Admin access isn't set up yet (ADMIN_KEY secret missing)." }, 503, request);
-  let body;
-  try { body = await request.json(); } catch { return jsonResponse({ error: "Invalid JSON" }, 400, request); }
+  const body = await readJson(request);
+  if (!body) return jsonResponse({ error: "Invalid JSON" }, 400, request);
   if ((body.adminKey || "").toString() !== env.ADMIN_KEY) return jsonResponse({ error: "Incorrect admin password." }, 401, request);
   const base = (body.base || "").toString();
-  if (!GAS_BASES.includes(base)) return jsonResponse({ error: "Unknown base" }, 400, request);
+  if (!VALID_BASE_KEYS.includes(base)) return jsonResponse({ error: "Unknown base" }, 400, request);
 
   if (body.clear === true) {
     await env.REVIEWS_KV.delete(`gas:${base}`);
@@ -1015,7 +1009,8 @@ export default {
     }
 
     if (url.pathname.startsWith("/api/photo/")) {
-      const photoKey = decodeURIComponent(url.pathname.slice("/api/photo/".length));
+      let photoKey;
+      try { photoKey = decodeURIComponent(url.pathname.slice("/api/photo/".length)); } catch { return new Response("Photo not found", { status: 404 }); }
       if (request.method === "GET") return handlePhoto(request, env, photoKey);
       return new Response("Method not allowed", { status: 405 });
     }
@@ -1055,6 +1050,14 @@ export default {
     if (url.pathname === "/api/export" && request.method === "GET") {
       return handleExportData(request, env);
     }
+
+    // Which version is live, and which Cloudflare settings are missing (names only). Read by checks/check-live.js after every deploy.
+    if (url.pathname === "/api/status" && request.method === "GET") {
+      const settings = { REVIEWS_KV: env.REVIEWS_KV, PHOTOS_BUCKET: env.PHOTOS_BUCKET, ADMIN_KEY: env.ADMIN_KEY, TURNSTILE_SECRET_KEY: env.TURNSTILE_SECRET_KEY, DISCORD_WEBHOOK_URL: env.DISCORD_WEBHOOK_URL };
+      return jsonResponse({ version: VERSION, missing: Object.keys(settings).filter((name) => !settings[name]) }, 200, request);
+    }
+
+    if (url.pathname.startsWith("/api/")) return jsonResponse({ error: "There is nothing at this address." }, 404, request);
 
     // Cloudflare serves pages at clean URLs (/listing) and 307-redirects /listing.html there,
     // so the per-listing tag injection must match the clean path (the .html path only redirects).

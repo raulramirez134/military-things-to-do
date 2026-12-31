@@ -3,6 +3,7 @@
 # 1) reverts the merge on main (history is kept, no force-push), 2) keeps your work on staging so you can fix it and
 #    ship again (merge -s ours avoids the "reverted merge never re-applies" git trap), 3) waits for the deploy and re-checks live.
 set -eu
+export MTD_SHIPPING=1   # lets checks/hooks/pre-push through
 cd "$(dirname "$0")/.."
 sha="${1:?usage: checks/rollback.sh <merge-commit-sha>}"
 git checkout -q main && git pull -q origin main

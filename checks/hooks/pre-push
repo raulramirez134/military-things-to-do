@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Production (main) is only updated by checks/ship.sh, after every check has passed, and by checks/rollback.sh.
+while read -r _local _sha remote _rsha; do
+  if [ "$remote" = "refs/heads/main" ] && [ "${MTD_SHIPPING:-}" != "1" ]; then
+    echo "REFUSED: main is the live site. Ship with: checks/ship.sh <commit-message-file>" >&2; exit 1
+  fi
+done
+exit 0

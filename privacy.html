@@ -20,27 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Source+Sans+3:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --ink:#182420; --parchment:#EDE7D6; --brass:#C08A34; --brass-bright:#D9A24C; --line: rgba(24,36,32,0.14);
-  }
-  *{box-sizing:border-box;}
-  body{ margin:0; background:var(--parchment); color:var(--ink); font-family:'Source Sans 3', sans-serif; line-height:1.65; }
-  a{ color:#845F24; }
-  header.brief{ background:var(--ink); color:var(--parchment); padding:20px 24px; border-bottom:6px solid var(--brass); }
-  .topbar{ display:flex; align-items:center; justify-content:space-between; max-width:800px; margin:0 auto; font-family:'JetBrains Mono', monospace; font-size:12px; flex-wrap:wrap; gap:10px; }
-  .brand{ display:flex; align-items:center; gap:9px; font-family:'Big Shoulders Display', sans-serif; font-weight:800; font-size:15px; letter-spacing:0.02em; color:var(--parchment); text-transform:uppercase; text-decoration:none; }
-  .brand .mark{ width:22px; height:22px; border-radius:4px; background:var(--brass); display:inline-flex; align-items:center; justify-content:center; color:var(--ink); font-size:12px; font-weight:800; }
-  .back-link{ color: rgba(237,231,214,0.8); text-decoration:none; }
-  main{ max-width:800px; margin:0 auto; padding:40px 24px 80px; }
-  h1{ font-family:'Big Shoulders Display', sans-serif; font-weight:800; font-size:36px; margin-bottom:8px; }
-  .updated{ font-family:'JetBrains Mono', monospace; font-size:12px; color:#69665B; margin-bottom:30px; }
-  h2{ font-family:'Big Shoulders Display', sans-serif; font-weight:700; font-size:22px; margin-top:34px; margin-bottom:10px; }
-  p, li{ font-size:15px; }
-  ul{ padding-left:22px; }
-  footer{ background:var(--ink); color: rgba(237,231,214,0.55); padding:26px 24px; font-size:12px; }
-  footer .inner{ max-width:800px; margin:0 auto; }
-</style>
+<link rel="stylesheet" href="/page.css" />
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2511246091167745" crossorigin="anonymous"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -59,17 +39,20 @@
 
   <main>
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: August 2026</p>
+    <p class="updated">Last updated: December 2026</p>
 
     <p>Military Things To Do ("we," "us," or "this site") is an independent, privately-run resource for military personnel and families. This policy explains what information is collected when you use this site and how it's used.</p>
 
     <h2>Information we collect</h2>
     <p>We collect limited information automatically and through features you choose to use:</p>
     <ul>
-      <li><b>Reviews:</b> If you submit a review, we store the name you provide (or "Anonymous" if left blank), your rating, your written review, and the date submitted. Do not include personal contact information in a review.</li>
-      <li><b>Feedback form submissions:</b> Messages sent through the feedback form are delivered to the site owner's email and are not published publicly.</li>
-      <li><b>Usage data:</b> Like most websites, our hosting provider (Cloudflare) automatically logs standard technical information such as IP address, browser type, and pages visited, for security and performance purposes.</li>
-      <li><b>Local browser storage:</b> Your saved favorites are stored only in your own browser (not on our servers) and are not shared with anyone.</li>
+      <li><b>Reviews:</b> If you submit a review, we store the name you provide (or "Anonymous" if left blank), your rating, your written review, the date submitted, and the photo if you add one. All of it is shown publicly on the listing. Do not include personal contact information in a review.</li>
+      <li><b>Feedback form and correction reports:</b> We store your message, the place it is about, and your name and email if you give them. Only the site owner reads them; they are not published. A short notice with the beginning of your message may be sent to the site owner through Discord.</li>
+      <li><b>Suggestion form:</b> We store the place you suggest and your name and contact details if you give them. They are handled the same way as feedback.</li>
+      <li><b>Spam protection:</b> Forms use Cloudflare Turnstile to check that a person is sending them. We also keep your IP address for one hour after you send something, to limit how many messages come from one place.</li>
+      <li><b>Your location:</b> Only if you choose to sort places by how close they are to you, and only after your browser asks for permission. It is used on your own device and is not sent to us.</li>
+      <li><b>Usage data:</b> Like most websites, our hosting provider (Cloudflare) automatically logs standard technical information such as IP address, browser type, and pages visited, for security and performance purposes. Cloudflare Web Analytics counts visits for us.</li>
+      <li><b>Local browser storage:</b> Your saved favorites, recently viewed places, arrival checklist ticks, and whether you have seen the welcome message are stored only in your own browser (not on our servers) and are not shared with anyone.</li>
     </ul>
 
     <h2>Advertising and cookies</h2>
@@ -80,10 +63,16 @@
     <p>We use the information above to operate and improve the site, respond to feedback, moderate reviews, and display advertising. We do not sell your personal information.</p>
 
     <h2>Third parties</h2>
-    <p>This site is hosted by Cloudflare, Inc. Google Fonts and Google AdSense are used for typography and advertising respectively. Each of these providers has its own privacy practices governing data they process.</p>
+    <p>This site is hosted by Cloudflare, Inc. Some parts of a page come straight from other providers, which means your browser contacts them and they see your IP address:</p>
+    <ul>
+      <li>Google Fonts (typography) and Google AdSense (advertising)</li>
+      <li>OpenStreetMap (the map pictures) and Cloudflare's cdnjs (the map software), on pages with a map</li>
+      <li>Cloudflare Turnstile (on pages with a form) and Cloudflare Web Analytics (visit counts)</li>
+    </ul>
+    <p>Each of these providers has its own privacy practices governing data they process.</p>
 
     <h2>Data retention and removal</h2>
-    <p>Reviews remain published until removed by site administration. If you'd like a review you submitted removed, or have any other privacy question, use the feedback form on the main listings page.</p>
+    <p>Reviews remain published until removed by site administration. When a review is removed, its text, name, and photo are deleted. If you'd like a review or a message you submitted removed, or have any other privacy question, use the feedback form on the main listings page.</p>
 
     <h2>Children's privacy</h2>
     <p>This site is not directed at children under 13, and we do not knowingly collect personal information from children under 13.</p>

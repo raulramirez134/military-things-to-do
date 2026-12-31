@@ -83,6 +83,7 @@
 
   @media (max-width:860px){
     main{ flex-direction:column; }
+    .main-col{ width:100%; }
     .sidebar-col{ width:100%; position:static; }
     .sidebar-list{ max-height:none; }
   }
@@ -171,6 +172,7 @@
   .admin-confirm-btn{ background:var(--rust); color:#fff; border-color:var(--rust); }
   .admin-remove-msg{ font-size:11.5px; color:var(--rust); width:100%; }
 
+  .review-form input, .review-form select, .review-form textarea{ max-width:100%; }
   .review-form{ background:#fff; border:1px solid var(--line); border-radius:4px; padding:22px; margin-top:24px; }
   .f-row{ margin-bottom:14px; display:flex; flex-direction:column; gap:6px; }
   .f-row label{ font-family:'JetBrains Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:0.04em; color:#6b7268; }
@@ -224,7 +226,7 @@
 </style>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2511246091167745" crossorigin="anonymous"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js" onerror="window.qrLibFailed = true;"></script>
+<script src="/qrcode.min.js"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
@@ -255,7 +257,9 @@
   </footer>
 
 <script src="/hours.js"></script>
+<script src="/shared.js"></script>
 <script>
+/* global places, catLabels -- this page loads one base's data file by name, once it knows which base the address asks for */
 const BASE_CONFIG = {
   ramstein: { label: "Ramstein", hub: "/ramstein", dataFile: "data.js", refWord: "gate", unit: "km", timeZone: "Europe/Berlin" },
   fortbragg: { label: "Fort Bragg", hub: "/fortbragg", dataFile: "data-fortbragg.js", refWord: "post", unit: "mi", timeZone: "America/New_York" },
@@ -270,65 +274,13 @@ const BASE_CONFIG = {
 
 // Open/Closed parsing (parseHoursString, getOpenStatus, ...) lives in /hours.js — shared by all pages.
 
-// Big category icons for the hero — same flat line-art set used on every base's map/cards
-const icons = {
-  restaurant: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v8a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M17 2c-1.5 0-3 1.5-3 4v4c0 1.5.8 2.3 2 2.6V22"/></svg>`,
-  grocery: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.5 3h2l2.6 12.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg>`,
-  language: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v14H6.5a2.5 2.5 0 0 0 0 5H20"/><path d="M8 7h7M8 11h5"/></svg>`,
-  attraction: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/><circle cx="12" cy="11" r="5"/></svg>`,
-  auto: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm14 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0ZM3 17V11l2-5h10l3 5h3v6"/><path d="M5 11h14"/></svg>`,
-  health: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.5-1.5 3-3.5 3-6a4 4 0 0 0-7-2.5A4 4 0 0 0 8 8c0 2.5 1.5 4.5 3 6l1 1 1-1"/><path d="M4 20c1-4 4-6 4-6M4 20c-.5-3 1-6 1-6M4 20h5"/></svg>`,
-  banking: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M4 10v9M9 10v9M15 10v9M20 10v9"/><path d="M3 21h18"/></svg>`,
-  housing: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg>`,
-  schools: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg>`,
-  pets: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="9" r="1.6"/><circle cx="10" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="19" cy="9" r="1.6"/><path d="M8 16c0-2.5 2-4 4-4s4 1.5 4 4c0 2-2 3-4 3s-4-1-4-3Z"/></svg>`,
-  fitness: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7v10M18 7v10"/><path d="M2 10v4M22 10v4"/><path d="M6 12h12"/></svg>`,
-  community: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M14.5 14.5c2.5.3 4.5 2.3 4.5 5.5"/></svg>`,
-  religious: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M6 8h12"/><path d="M9 22l3-6 3 6"/></svg>`,
-  rec: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 15 0 0 1 0 18M12 3a9 15 0 0 0 0 18M3 12h18"/></svg>`,
-  services: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="1"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>`,
-  pcs: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="7" width="15" height="10" rx="1"/><path d="M16 10h4l3 3v4h-7z"/><circle cx="6" cy="19" r="1.6"/><circle cx="17.5" cy="19" r="1.6"/></svg>`,
-  legal: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7l-3 6a3 3 0 0 0 6 0Zm14 0l-3 6a3 3 0 0 0 6 0ZM3 7h18M8 3h8"/></svg>`,
-  education: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg>`,
-  shopping: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4"/><path d="M3 6h18M9 10a3 3 0 0 0 6 0"/></svg>`,
-  kids: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="M12 7v6M6 22l6-9 6 9M6 13h12"/></svg>`,
-  outdoors: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17c1.5-3 4-3 5.5 0M9 17c1.5-3 4-3 5.5 0M16 17c1.5-3 4-3 5.5 0"/><path d="M4 12a2 2 0 1 1 0-4M9 10a1.6 1.6 0 1 1 0-3.2M14 10a1.6 1.6 0 1 1 0-3.2M19 12a2 2 0 1 0 0-4"/></svg>`,
-  tailor: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>`,
-  museum: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M4 21V10M20 21V10M2 10l10-6 10 6"/><path d="M8 21v-7M12 21v-7M16 21v-7"/></svg>`,
-  storage: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="1"/><path d="M3 7l2-4h14l2 4M9 11v4M15 11v4"/></svg>`,
-  farmers: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c-3 3-3 6 0 8 3-2 3-5 0-8Z"/><path d="M12 10v12M7 22c0-3 2-5 5-5s5 2 5 5"/></svg>`,
-  bars: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14l-6 9v6h3v3H8v-3h3v-6Z"/></svg>`,
-  phone: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="M9 6l2 3 4-5"/></svg>`,
-  cars: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm14 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0ZM3 17V11l2-5h10l3 5h3v6"/><path d="M5 11h14"/></svg>`,
-  furniture: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M2 11h20v5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"/><path d="M4 17v3M20 17v3"/></svg>`,
-  wine: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8l-1 8a3 3 0 0 1-6 0Z"/><path d="M12 13v7M8 22h8"/></svg>`,
-  tattoo: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 15 9a3 3 0 0 0-4-4L2 16z"/><path d="M13.5 6.5 17.5 10.5"/><path d="M17 3c1 1 1 3 3 3"/></svg>`,
-  notary: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/><circle cx="12" cy="14.5" r="2.5"/><path d="M10 20l1-2.5h2l1 2.5"/></svg>`,
-  ski: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l7-16 4 8-3 8"/><path d="M12 12l6-8 3 16"/><circle cx="15" cy="3" r="1.5"/></svg>`,
-  mountains: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20 9 8l4 6 2-3 6 9Z"/></svg>`,
-  coast: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20c1.5-2 3.5-2 5 0s3.5 2 5 0 3.5-2 5 0 3.5 2 5 0"/><path d="M12 2v10M8 6l4-4 4 4"/></svg>`,
-  beaches: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20c1.5-2 3.5-2 5 0s3.5 2 5 0 3.5-2 5 0 3.5 2 5 0"/><path d="M12 2v10M8 6l4-4 4 4"/></svg>`,
-  onsen: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16c1.5-2 3.5-2 5 0s3.5 2 5 0 3.5-2 5 0"/><path d="M8 10c-1-2 0-4 1-5-1 3 1 4 2 3-1 3 1 4 2 2 0 2-1 3-2 3-2 0-3-1-3-3Z"/></svg>`,
-  tokyo: `<svg viewBox="0 0 24 24" fill="none" stroke="#D9A24C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V9l4-4h8l4 4v12"/><path d="M9 21v-6h6v6M4 9h16"/></svg>`,
-};
+// Category icons, pin colours and milesFrom come from /shared.js
 
 const fieldIcons = {
   address: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`,
   distance: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C8 2 5 6 5 10c0 6 7 12 7 12s7-6 7-12c0-4-3-8-7-8Z"/><circle cx="12" cy="10" r="2.5"/></svg>`,
   hours: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>`,
   phoneField: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .3 2 .7 3a2 2 0 0 1-.4 2.1L8 10.3a16 16 0 0 0 6 6l1.5-1.5a2 2 0 0 1 2-.4c1 .4 2 .6 3 .7a2 2 0 0 1 1.7 2Z"/></svg>`,
-};
-
-const catColors = {
-  restaurant:"#c85a32", grocery:"#5b6b4f", language:"#3f5c6b", attraction:"#c08a34",
-  auto:"#3f5c6b", health:"#a8482c", banking:"#5b6b4f", housing:"#c08a34",
-  schools:"#3f5c6b", pets:"#a8482c", fitness:"#5b6b4f", community:"#c08a34",
-  religious:"#3f5c6b", rec:"#c08a34", services:"#3f5c6b", pcs:"#a8482c",
-  legal:"#3f5c6b", education:"#5b6b4f", shopping:"#c08a34", kids:"#c08a34", outdoors:"#5b6b4f",
-  tailor:"#3f5c6b", museum:"#c08a34", storage:"#a8482c", farmers:"#5b6b4f", bars:"#a8482c",
-  phone:"#3f5c6b", cars:"#3f5c6b", furniture:"#c08a34", wine:"#a8482c",
-  tattoo:"#3f5c6b", notary:"#5b6b4f", ski:"#3f5c6b", beaches:"#3f5c6b", onsen:"#a8482c", tokyo:"#3f5c6b",
-  mountains:"#5b6b4f", coast:"#3f5c6b"
 };
 
 const params = new URLSearchParams(window.location.search);
@@ -430,22 +382,11 @@ function injectStructuredData(place, cfg, baseKey){
   script.textContent = JSON.stringify(data);
 }
 
-// Shared across all 4 bases via one localStorage key, matching the same
-// pattern already used for favorites. Capped at 10, most-recent-first, with
-// de-duplication so re-visiting something just moves it back to the front.
-const RECENTLY_VIEWED_KEY = "military_recently_viewed";
-const RECENTLY_VIEWED_MAX = 10;
+// The "recently viewed" row on the base pages: newest first, at most 10, each place once
 function recordRecentlyViewed(place, baseKey){
-  try {
-    let list = JSON.parse(localStorage.getItem(RECENTLY_VIEWED_KEY)) || [];
-    list = list.filter(item => !(item.base === baseKey && item.id === place.id));
-    list.unshift({ base: baseKey, id: place.id, name: place.name, cat: place.cat });
-    list = list.slice(0, RECENTLY_VIEWED_MAX);
-    localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(list));
-  } catch {
-    // localStorage can fail (private browsing, storage full, etc.) — this is
-    // a nice-to-have feature, never worth breaking the actual page for.
-  }
+  const list = readStore("military_recently_viewed", []);
+  const others = Array.isArray(list) ? list.filter(item => item && !(item.base === baseKey && item.id === place.id)) : [];
+  writeStore("military_recently_viewed", [{ base: baseKey, id: place.id, name: place.name, cat: place.cat }, ...others].slice(0, 10));
 }
 
 function initPage(){
@@ -459,8 +400,7 @@ function initPage(){
     return s;
   }
 
-  function milesFrom(km){ return (km * 0.621371).toFixed(1); }
-
+  
   if(!place){
     document.getElementById("headerInner").innerHTML = `<h1 class="title">Listing not found</h1>`;
     document.getElementById("mainContent").innerHTML = `<div class="not-found"><p>That listing doesn't exist — it may have been renamed or removed.</p><p><a href="${cfg.hub}">← Back to the full ${cfg.label} list</a></p></div>`;
@@ -478,7 +418,7 @@ function initPage(){
   document.getElementById("canonicalTag").href = `https://militarythingstodo.com/listing?base=${baseKey}&id=${place.id}`;
 
   document.getElementById("headerInner").innerHTML = `
-    <div class="hero-icon" aria-hidden="true">${icons[place.cat] || icons.attraction}</div>
+    <div class="hero-icon" aria-hidden="true">${catIcon(place.cat, "#D9A24C", 1.6)}</div>
     <div class="header-copy">
       <div class="tag-inline">${catLabels[place.cat]}</div>
       <h1 class="title">${place.name}</h1>
@@ -509,7 +449,7 @@ function initPage(){
       ? `${milesFrom(place.dist)} mi / ${place.dist.toFixed(1)} km from ${refWordForPlace}`
       : `${place.dist.toFixed(1)} km / ${milesFrom(place.dist)} mi from ${refWordForPlace}`;
   const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}`;
-  const callHref = place.phone ? `tel:${place.phone.replace(/\s+/g,'')}` : null;
+  const callHref = telHref(place.phone);
   const openStatus = getOpenStatus(place.hours, cfg.timeZone);
   const openBadge = openStatus === true
     ? `<span class="open-badge open">● Open now</span>`
@@ -624,51 +564,24 @@ function initPage(){
   const shareCloseBtn = document.getElementById("shareCloseBtn");
   const copyLinkBtn = document.getElementById("copyLinkBtn");
   const nativeShareBtn = document.getElementById("nativeShareBtn");
-  let qrSucceeded = false;
-
-  function showFallbackQrImage(){
-    // A plain image element pointing at a public QR-generation service — no JS
-    // execution required on our end, so it works even if the in-browser
-    // library above fails to load for any reason. Only used as a fallback:
-    // this does send the listing's (already-public) URL to that service to
-    // render the image, unlike the client-side method above.
-    const qrCanvas = document.getElementById("qrCanvas");
-    const qrCaption = document.querySelector(".qr-caption");
-    const img = document.createElement("img");
-    img.width = 200;
-    img.height = 200;
-    img.alt = "QR code for this listing";
-    img.src = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(shareUrl);
-    img.onload = () => { qrSucceeded = true; qrCaption.textContent = "Scan to open this listing on another phone"; };
-    img.onerror = () => { qrCaption.textContent = "QR code couldn't load — use Copy Link above instead."; };
-    qrCanvas.replaceWith(img);
-    img.id = "qrCanvas";
-  }
-
-  function renderQrCode(){
-    const qrCaption = document.querySelector(".qr-caption");
-    if (window.qrLibFailed || typeof QRCode === "undefined") {
-      showFallbackQrImage();
-      return;
-    }
+  let qrDrawn = false;
+  // Drawn on the visitor's own device with our own copy of the QR library; no outside service is asked
+  function drawQr(){
+    if (qrDrawn) return;
+    const caption = document.querySelector(".qr-caption");
+    const failed = () => { caption.textContent = "The QR code couldn't be drawn. Use Copy link above instead."; };
+    if (typeof QRCode === "undefined") { failed(); return; }
     QRCode.toCanvas(document.getElementById("qrCanvas"), shareUrl, { width: 200, margin: 1 }, (err) => {
-      if (err) {
-        showFallbackQrImage();
-      } else {
-        qrSucceeded = true;
-        qrCaption.textContent = "Scan to open this listing on another phone";
-      }
+      if (err) { failed(); return; }
+      qrDrawn = true;
+      caption.textContent = "Scan to open this listing on another phone";
     });
   }
 
   if (shareBtn) {
     shareBtn.addEventListener("click", () => {
       sharePopover.style.display = "flex";
-      if (!qrSucceeded) {
-        // Give the library a brief moment in case the click happens the instant
-        // the page loads and the script hasn't finished executing yet.
-        setTimeout(renderQrCode, typeof QRCode === "undefined" && !window.qrLibFailed ? 300 : 0);
-      }
+      drawQr();
     });
   }
   if (shareCloseBtn) {
@@ -696,39 +609,25 @@ function initPage(){
       navigator.share({ title: place.name, url: shareUrl }).catch(() => {});
     });
   }
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && sharePopover) sharePopover.style.display = "none";
-    if (e.key === "Escape" && reportPopover) reportPopover.style.display = "none";
-  });
 
   // Report outdated info — reuses the same /api/feedback backend as the full
   // feedback form, just with a much lighter, inline, single-purpose UI.
   const reportOutdatedBtn = document.getElementById("reportOutdatedBtn");
   const reportPopover = document.getElementById("reportPopover");
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && sharePopover) sharePopover.style.display = "none";
+    if (e.key === "Escape" && reportPopover) reportPopover.style.display = "none";
+  });
   const reportCloseBtn = document.getElementById("reportCloseBtn");
   const reportForm = document.getElementById("reportForm");
 
-  window.onReportTurnstileSuccess = function(){
-    document.getElementById("reportSubmit").disabled = false;
-  };
-  window.reportTurnstileWidgetId = null;
-  function tryRenderReportTurnstile(){
-    if (window.reportTurnstileWidgetId !== null) return;
-    const el = document.getElementById("report-turnstile-widget");
-    if (el && typeof turnstile !== "undefined" && turnstile.render) {
-      window.reportTurnstileWidgetId = turnstile.render(el, {
-        sitekey: "0x4AAAAAAES5Rg7OaO37hy9p",
-        callback: window.onReportTurnstileSuccess,
-      });
-    } else {
-      setTimeout(tryRenderReportTurnstile, 150);
-    }
-  }
+  const reportButton = document.getElementById("reportSubmit"), reportMsg = document.getElementById("reportMsg");
+  let reportHuman = null; // the check starts when the report window is first opened
 
   if (reportOutdatedBtn) {
     reportOutdatedBtn.addEventListener("click", () => {
       reportPopover.style.display = "flex";
-      tryRenderReportTurnstile();
+      if (!reportHuman) reportHuman = humanCheck("report-turnstile-widget", reportButton, reportMsg);
     });
   }
   if (reportCloseBtn) {
@@ -740,54 +639,15 @@ function initPage(){
     });
   }
   if (reportForm) {
-    reportForm.addEventListener("submit", async (e) => {
+    reportForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      const submitBtn = document.getElementById("reportSubmit");
-      const msgEl = document.getElementById("reportMsg");
-      const reportType = document.getElementById("reportType").value;
-      const details = document.getElementById("reportDetails").value.trim();
-      const turnstileToken = (typeof turnstile !== "undefined" && window.reportTurnstileWidgetId !== null) ? turnstile.getResponse(window.reportTurnstileWidgetId) : "";
-
-      if (!turnstileToken) {
-        msgEl.textContent = "Please complete the verification challenge above.";
-        msgEl.className = "form-msg error";
-        return;
-      }
-
-      submitBtn.disabled = true;
-      msgEl.textContent = "Submitting…";
-      msgEl.className = "form-msg";
-
-      try {
-        const res = await fetch("/api/feedback", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            base: baseKey,
-            type: "Correction (hours, phone, address, etc.)",
-            name: "",
-            email: "",
-            message: `${reportType}${details ? " — " + details : ""}`,
-            listingName: place.name,
-            listingId: place.id,
-            turnstileToken,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          msgEl.textContent = data.error || "Something went wrong — try again.";
-          msgEl.className = "form-msg error";
-          if (typeof turnstile !== "undefined" && window.reportTurnstileWidgetId !== null) turnstile.reset(window.reportTurnstileWidgetId);
-          submitBtn.disabled = true;
-        } else {
-          msgEl.textContent = "Thanks — we'll take a look!";
-          msgEl.className = "form-msg ok";
-          setTimeout(() => { reportPopover.style.display = "none"; }, 1800);
-        }
-      } catch {
-        msgEl.textContent = "Couldn't reach the server — check your connection and try again.";
-        msgEl.className = "form-msg error";
-      }
+      const reportType = document.getElementById("reportType").value, details = document.getElementById("reportDetails").value.trim();
+      sendForm({
+        human: reportHuman, button: reportButton, msg: reportMsg, url: "/api/feedback",
+        body: { base: baseKey, type: "Correction (hours, phone, address, etc.)", name: "", email: "", message: `${reportType}${details ? " — " + details : ""}`, listingName: place.name, listingId: place.id },
+        busy: "Submitting…", done: "Thanks — we'll take a look!",
+        onSent: () => { reportForm.reset(); setTimeout(() => { reportPopover.style.display = "none"; formMessage(reportMsg, ""); }, 1800); },
+      });
     });
   }
 
@@ -805,7 +665,7 @@ function initPage(){
         const pDist = p.dist === 0 ? "On base" : `${p.dist.toFixed(1)} km`;
         return `
         <a class="sidebar-item ${isCurrent ? 'current' : ''}" href="${isCurrent ? '#' : `/listing?base=${baseKey}&id=${p.id}`}">
-          <span class="si-thumb" style="background:${catColors[p.cat] || '#3f5c6b'}22;">${icons[p.cat] || icons.attraction}</span>
+          <span class="si-thumb" style="background:${catPin(p.cat)}22;">${catIcon(p.cat, "#D9A24C", 1.6)}</span>
           <span class="si-body">
             <span class="si-name">${p.name}</span>
             <span class="si-meta">
@@ -840,12 +700,12 @@ function initPage(){
         return `
         <div class="review-card">
           <div class="review-head">
-            <span class="review-name">${escapeHtml(r.name || "Anonymous")}</span>
+            <span class="review-name">${esc(r.name || "Anonymous")}</span>
             <span class="review-date">${new Date(r.date).toLocaleDateString()}</span>
           </div>
           <div class="review-stars">${starGlyphs(r.rating)}</div>
-          <p class="review-text">${escapeHtml(r.text)}</p>
-          ${r.photoKey ? `<img class="review-photo" src="/api/photo/${encodeURIComponent(r.photoKey)}" alt="Photo from ${escapeHtml(r.name || "Anonymous")}'s review" loading="lazy" onclick="openLightbox(this.src)" />` : ""}
+          <p class="review-text">${esc(r.text)}</p>
+          ${r.photoKey ? `<img class="review-photo" src="/api/photo/${encodeURIComponent(r.photoKey)}" alt="Photo from ${esc(r.name || "Anonymous")}'s review" loading="lazy" onclick="openLightbox(this.src)" />` : ""}
           <button class="admin-remove-btn" data-date="${r.date}" onclick="showRemoveRow(${i})">Remove (admin)</button>
           <div class="admin-remove-row" id="removeRow${i}" style="display:none;">
             <input type="password" class="admin-pw-input" id="pw${i}" placeholder="Admin password">
@@ -872,11 +732,6 @@ function initPage(){
     document.body.appendChild(overlay);
   };
 
-  function escapeHtml(str){
-    const div = document.createElement("div");
-    div.textContent = str;
-    return div.innerHTML;
-  }
 
   window.showRemoveRow = function(i){
     document.getElementById(`removeRow${i}`).style.display = "flex";
@@ -915,32 +770,8 @@ function initPage(){
 
   loadReviews();
 
-  // Turnstile enables the submit button only once the challenge is solved.
-  // The widget div is inserted dynamically (as part of mainContent's innerHTML),
-  // so we render it explicitly rather than relying on Turnstile's automatic
-  // page-scan, which can miss elements added after the script first loads.
-  // We poll rather than relying on Cloudflare's ?onload= callback, since that
-  // callback can fire before this code has even defined it (a race condition
-  // depending on how long the async data fetch above takes) — polling can't
-  // miss the signal the way a one-shot callback can.
-  window.onTurnstileSuccess = function(){
-    document.getElementById("rSubmit").disabled = false;
-  };
-
-  window.turnstileWidgetId = null;
-  function tryRenderTurnstile(){
-    if (window.turnstileWidgetId !== null) return; // already rendered
-    const el = document.getElementById("turnstile-widget");
-    if (el && typeof turnstile !== "undefined" && turnstile.render) {
-      window.turnstileWidgetId = turnstile.render(el, {
-        sitekey: "0x4AAAAAAES5Rg7OaO37hy9p",
-        callback: window.onTurnstileSuccess,
-      });
-    } else {
-      setTimeout(tryRenderTurnstile, 150);
-    }
-  }
-  tryRenderTurnstile();
+  const reviewButton = document.getElementById("rSubmit"), reviewMsg = document.getElementById("rMsg");
+  const reviewHuman = humanCheck("turnstile-widget", reviewButton, reviewMsg);
 
   // Photo selection + preview
   let selectedPhotoBlob = null;
@@ -995,60 +826,21 @@ function initPage(){
     });
   }
 
-  document.getElementById("reviewForm").addEventListener("submit", async (e)=>{
+  document.getElementById("reviewForm").addEventListener("submit", (e)=>{
     e.preventDefault();
-    const submitBtn = document.getElementById("rSubmit");
-    const msgEl = document.getElementById("rMsg");
-    const name = document.getElementById("rName").value.trim();
-    const rating = document.getElementById("rRating").value;
-    const text = document.getElementById("rText").value.trim();
-    const turnstileToken = (typeof turnstile !== "undefined" && window.turnstileWidgetId !== null) ? turnstile.getResponse(window.turnstileWidgetId) : "";
-
-    if(!rating || !text){
-      msgEl.textContent = "Please add a rating and a review.";
-      msgEl.className = "form-msg error";
-      return;
-    }
-    if(!turnstileToken){
-      msgEl.textContent = "Please complete the verification challenge above.";
-      msgEl.className = "form-msg error";
-      return;
-    }
-
-    submitBtn.disabled = true;
-    msgEl.textContent = "Posting…";
-    msgEl.className = "form-msg";
-
-    try {
-      const formData = new FormData();
-      formData.append("id", fullId);
-      formData.append("name", name);
-      formData.append("rating", rating);
-      formData.append("text", text);
-      formData.append("turnstileToken", turnstileToken);
-      if (selectedPhotoBlob) formData.append("photo", selectedPhotoBlob, "review-photo.jpg");
-
-      const res = await fetch("/api/reviews", { method: "POST", body: formData });
-      const data = await res.json();
-      if(!res.ok){
-        msgEl.textContent = data.error || "Something went wrong — try again.";
-        msgEl.className = "form-msg error";
-        if(typeof turnstile !== "undefined" && window.turnstileWidgetId !== null) turnstile.reset(window.turnstileWidgetId);
-        submitBtn.disabled = true;
-      } else {
-        msgEl.textContent = "Review posted — thank you!";
-        msgEl.className = "form-msg ok";
-        document.getElementById("reviewForm").reset();
-        selectedPhotoBlob = null;
-        rPhotoPreview.style.display = "none";
-        if(typeof turnstile !== "undefined" && window.turnstileWidgetId !== null) turnstile.reset(window.turnstileWidgetId);
-        submitBtn.disabled = true;
-        loadReviews();
-      }
-    } catch (err) {
-      msgEl.textContent = "Couldn't reach the server — check your connection and try again.";
-      msgEl.className = "form-msg error";
-    }
+    const name = document.getElementById("rName").value.trim(), rating = document.getElementById("rRating").value, text = document.getElementById("rText").value.trim();
+    if(!rating || !text){ formMessage(reviewMsg, "Please add a rating and a review.", "error"); return; }
+    const body = new FormData();
+    body.append("id", fullId);
+    body.append("name", name);
+    body.append("rating", rating);
+    body.append("text", text);
+    if (selectedPhotoBlob) body.append("photo", selectedPhotoBlob, "review-photo.jpg");
+    sendForm({
+      human: reviewHuman, button: reviewButton, msg: reviewMsg, url: "/api/reviews", body,
+      busy: "Posting…", done: "Review posted — thank you!",
+      onSent: () => { document.getElementById("reviewForm").reset(); selectedPhotoBlob = null; rPhotoPreview.style.display = "none"; loadReviews(); },
+    });
   });
 }
 </script>

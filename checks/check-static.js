@@ -1,12 +1,13 @@
 // Static checks: no browser, no network. Run: node checks/check-static.js
 const fs = require("fs"), vm = require("vm"), path = require("path");
-const { ROOT, read, exists, loadData, hav, stripDiv, Report } = require("./lib");
-const cfg = require("./config");
+const { ROOT, read, exists, loadData, loadBase, loadShared, hav, stripDiv, Report } = require("./lib");
+const cfg = { ...require("./config"), ...require("./lists") };
 const R = new Report("static");
 const keys = Object.keys(cfg.bases);
 const clean = (f) => "/" + f.replace(/\.html$/, ""); // internal links use clean URLs (no .html hop through a 307)
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const now = new Date();
+const CATS = loadShared().CATEGORIES, baseCss = read("base.css");
 
 // ---------- 0. every data file on disk is configured ----------
 const dataOnDisk = fs.readdirSync(ROOT).filter((f) => /^data(-[a-z]+)?\.js$/.test(f));
@@ -29,14 +30,26 @@ for (const k of keys) {
   // ---------- 1. page wiring: data source, base key, timezone, map centre ----------
   const srcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]).filter((s) => /^data(-[a-z]+)?\.js$/.test(s));
   R.check(srcs.length === 1 && srcs[0] === b.data, S, `page loads data scripts [${srcs}] but should load only ${b.data}`);
-  const bk = (html.match(/const CURRENT_BASE_KEY\s*=\s*"([^"]+)"/) || [])[1];
-  R.check(bk === k, S, `CURRENT_BASE_KEY is "${bk}", expected "${k}"`);
-  const tz = (html.match(/const HUB_TIME_ZONE\s*=\s*"([^"]+)"/) || [])[1];
-  R.check(tz === b.tz, S, `HUB_TIME_ZONE is "${tz}", expected "${b.tz}" (Open/Closed badges depend on it)`);
-  const sv = html.match(/setView\(\s*\[\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\]/);
-  R.check(sv && b.refs.some((r) => Math.abs(r[0] - +sv[1]) < 0.2 && Math.abs(r[1] - +sv[2]) < 0.2), S, `map setView centre ${sv ? sv[1] + "," + sv[2] : "not found"} is not near this base's reference point`);
-  for (const m of html.matchAll(/L\.marker\(\s*\[\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\]/g))
-    R.check(b.refs.some((r) => Math.abs(r[0] - +m[1]) < 0.2 && Math.abs(r[1] - +m[2]) < 0.2), S, `base marker at ${m[1]},${m[2]} is not near this base's reference point`);
+  // the page's own declaration: `const BASE = {...}`. Everything else comes from the shared files.
+  const B = loadBase(html);
+  if (!R.check(B, S, "has no readable `const BASE = {...}` block (the page's declaration of what is different about this base)")) continue;
+  R.check(B.key === k, S, `BASE.key is "${B.key}", expected "${k}"`);
+  R.check(B.tz === b.tz, S, `BASE.tz is "${B.tz}", expected "${b.tz}" (Open/Closed badges depend on it)`);
+  R.check(B.unit === b.unit, S, `BASE.unit is "${B.unit}", expected "${b.unit}"`);
+  R.check(["On base", "On post"].includes(B.onBase) && !!B.near && (!!B.from || (B.areas && B.areas.north && B.areas.south)), S, "BASE needs onBase, near, and from (or areas)");
+  const near = (p, max) => Array.isArray(p) && b.refs.some((r) => Math.abs(r[0] - p[0]) < max && Math.abs(r[1] - p[1]) < max);
+  R.check(B.areas || B.from.toLowerCase().includes(b.refWord), S, `cards say "from ${B.from}" but listing pages say "from ${b.refWord}" — use the same words`);
+  R.check(B.map && near(B.map.center, 0.2), S, `BASE.map.center ${B.map && B.map.center} is not near this base's reference point`);
+  R.check(B.map && B.map.markers && B.map.markers.length === b.refs.length && B.map.markers.every((m) => near(m.at, 0.2) && m.title && m.note), S, "BASE.map.markers must be this base's reference point(s), each with a title and note");
+  // only the Army says "post": Navy, Air Force and Marine pages copied from an Army page kept saying it
+  if (!b.army) for (const m of html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, "").matchAll(/\b(?:on|off|from|the)[ -]+post\b(?! office)/gi)) R.fail(S, `says "${m[0].replace(/\s+/g, " ")}" but this is not an Army post (say "base" or "gate")`);
+  if (!b.army) R.check(!/post/i.test(B.onBase + B.from + B.near), S, `BASE says "post", but this is not an Army post`);
+  // load order: data, hours, shared, BASE, base.js — each once, and no private copies
+  const order = [`src="${b.data}"`, 'src="/hours.js"', 'src="/shared.js"', "const BASE = {", 'src="/base.js"', 'src="/lenis.min.js"', 'src="/motion.js"'].map((x) => [x, html.indexOf(x), html.split(x).length - 1]);
+  R.check(order.every((o, i) => o[2] === 1 && (i === 0 || o[1] > order[i - 1][1])), S, `scripts must appear once each and in this order: data file, /hours.js, /shared.js, the BASE block, /base.js, lenis, motion (found ${order.map((o) => o[2]).join(",")})`);
+  R.check(html.split('<link rel="stylesheet" href="/base.css" />').length === 2, S, "must load /base.css exactly once");
+  R.check(!/<style\b/.test(html), S, "has its own <style> block — put styles in /base.css so every base gets them");
+  R.check(!/\bfunction\s+\w+\s*\(/.test(html.replace(/<script\b[^>]*\bsrc=[^>]*>/g, "").replace(/window\.googlefc[\s\S]*?<\/script>/g, "")), S, "defines its own function — put it in /base.js so every base gets it");
   // Other bases' reference-coordinate literals must not appear.
   for (const o of keys.filter((x) => x !== k)) for (const r of cfg.bases[o].refs) {
     const lit = String(r[0]).slice(0, 7);
@@ -95,21 +108,16 @@ for (const k of keys) {
   if (noPhone > places.length * 0.5) R.warn(S, `${noPhone}/${places.length} listings have no phone`);
 
   // ---------- 5. category wiring in the page ----------
-  const groupBlock = (html.match(/const CAT_GROUPS\s*=\s*\{([\s\S]*?)\n\};/) || [])[1] || "";
-  const groups = {}; for (const m of groupBlock.matchAll(/(\w+):\s*\[([^\]]*)\]/g)) groups[m[1]] = [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
-  R.check(Object.keys(groups).length > 0, S, "CAT_GROUPS not found");
-  const loopArr = (html.match(/\[((?:"[a-z]+",?\s*)+)\]\.forEach\(\s*cat/) || [])[1] || "";
-  const loopCats = [...loopArr.matchAll(/"([a-z]+)"/g)].map((x) => x[1]);
+  const groups = B.groups || {};
+  R.check(Object.keys(groups).length > 0, S, "BASE.groups is missing");
   const tabCats = new Set([...html.matchAll(/class="cat-tab sub-tab" data-cat="([^"]+)"/g)].map((x) => x[1]));
   for (const c of usedCats) {
     R.check(tabCats.has(c), S, `category "${c}" has listings but no tab button`);
-    R.check(html.includes(`id="grid-${c}"`), S, `category "${c}" has no <div id="grid-${c}">`);
-    R.check(loopCats.includes(c), S, `category "${c}" is missing from the render-loop array (its cards would never render)`);
-    R.check(new RegExp(`\\b${c}\\s*:\\s*\`<svg`).test(html), S, `category "${c}" has no icon in the icon map`);
-    R.check(new RegExp(`\\b${c}\\s*:\\s*"#[0-9a-fA-F]{3,8}"`).test(html), S, `category "${c}" has no colour in the colour map`);
+    R.check(html.includes(`<div class="grid" data-group="${c}" id="grid-${c}"></div>`), S, `category "${c}" has no <div class="grid" data-group="${c}" id="grid-${c}"></div> (its cards would never render)`);
+    R.check(CATS[c] && CATS[c].art && /^#[0-9a-fA-F]{6}$/.test(CATS[c].pin), S, `category "${c}" has no icon and pin colour in CATEGORIES (shared.js)`);
     const inGroups = Object.entries(groups).filter(([, v]) => v.includes(c)).map(([g]) => g);
-    R.check(inGroups.length === 1, S, `category "${c}" is in ${inGroups.length} CAT_GROUPS (needs exactly 1)`);
-    if (!new RegExp(`\\.tag\\.${c}\\b`).test(html)) R.warn(S + " css", `no .tag.${c} style`);
+    R.check(inGroups.length === 1, S, `category "${c}" is in ${inGroups.length} BASE.groups (needs exactly 1)`);
+    for (const kind of ["tag", "emblem"]) R.check(new RegExp(`\\.${kind}\\.${c}\\b`).test(baseCss), S, `no .${kind}.${c} colour in base.css`);
   }
   for (const [g, members] of Object.entries(groups)) {
     R.check(html.includes(`data-cat="group:${g}"`), S, `group "${g}" has no group tab`);
@@ -187,8 +195,8 @@ for (const k of keys) {
       if (!exists(f)) continue;
       const h = read(f), a = h.indexOf('<script src="/lenis.min.js"></script>'), b = h.indexOf('<script src="/motion.js"></script>');
       R.check(a >= 0 && b > a, f, 'must load <script src="/lenis.min.js"></script> then <script src="/motion.js"></script> (intro, card reveal, smooth scroll)');
-      R.check(h.includes(".mtd-pending { opacity:1; transform:none; }"), f, "motion CSS lacks the reduced-motion fallback (cards must show without movement)");
     }
+    R.check(baseCss.includes(".mtd-pending { opacity:1; transform:none; }"), "base.css", "motion CSS lacks the reduced-motion fallback (cards must show without movement)");
     // every listing: parsed schedules are sane, and no 12-hour times hiding in a 24-hour field
     for (const k of keys) {
       if (!datas[k]) continue; let readable = 0, placeholder = 0;
@@ -237,16 +245,17 @@ for (const f of fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"))) {
     try { JSON.parse(m[1]); } catch (e) { R.fail(f, `invalid JSON-LD block: ${e.message}`); }
   }
 }
+// every guide uses the shared look and the shared checklist code, and says which base it is (the ticks are stored under that name)
+for (const k of keys) { const f = cfg.bases[k].guide; if (!exists(f)) continue; const h = read(f), tag = `<script src="/guide.js" data-base="${k}"></script>`; R.check(h.split("/guide.js").length === 2 && h.indexOf(tag) > h.lastIndexOf('class="checklist"'), f, `must load ${tag} once, after the checklist`); R.check(h.split('<link rel="stylesheet" href="/guide.css" />').length === 2 && !/<style\b/.test(h), f, "must use /guide.css and have no <style> of its own"); }
 for (const k of keys) for (const f of [cfg.bases[k].page, cfg.bases[k].guide]) R.check(exists(f) && read(f).includes('"BreadcrumbList"'), f, "missing BreadcrumbList structured data");
 for (const f of ["search.html", "suggest.html"]) R.check(/<meta name="robots" content="noindex/.test(read(f)) && !read("sitemap.xml").includes(`/${f.replace(".html", "")}</loc>`), f, "utility page must be noindex and out of the sitemap");
 const worker = read("_worker.js"), listing = read("listing.html"), search = read("search.html"), suggest = read("suggest.html"), admin = read("admin.html"), index = read("index.html");
-const vbk = (worker.match(/const VALID_BASE_KEYS\s*=\s*\[([^\]]*)\]/) || [])[1] || "";
+R.check(/const VALID_BASE_KEYS = Object\.keys\(LISTING_BASE_CONFIG\);/.test(worker), "registration", "_worker.js must build VALID_BASE_KEYS from LISTING_BASE_CONFIG (one list, not two)");
 const lbc = (worker.match(/const LISTING_BASE_CONFIG\s*=\s*\{([\s\S]*?)\n\};/) || [])[1] || "";
 const blc = (listing.match(/const BASE_CONFIG\s*=\s*\{([\s\S]*?)\n\};/) || [])[1] || "";
 const bas = (search.match(/const BASES\s*=\s*\[([\s\S]*?)\n\];/) || [])[1] || "";
 for (const k of keys) {
   const b = cfg.bases[k];
-  R.check(new RegExp(`"${k}"`).test(vbk), "registration", `_worker.js VALID_BASE_KEYS is missing ${k}`);
   const l1 = lbc.split("\n").find((l) => l.includes(`${k}:`)) || "";
   R.check(l1.includes(`dataFile: "${b.data}"`) && l1.includes(`refWord: "${b.refWord}"`), "registration", `_worker.js LISTING_BASE_CONFIG.${k} missing or wrong dataFile/refWord`);
   const l2 = blc.split("\n").find((l) => l.includes(`${k}:`)) || "";
@@ -259,7 +268,32 @@ for (const k of keys) {
   R.check(row && row[1] === b.status && row[2] === b.status && row[3].toLowerCase() === b.status, "registration", `index.html base card for ${k} missing or wrong status (expected ${b.status})`);
 }
 R.check((index.match(/class="base-row/g) || []).length === keys.length, "registration", `index.html has ${(index.match(/class="base-row/g) || []).length} base cards, config has ${keys.length}`);
-R.check((vbk.match(/"/g) || []).length / 2 === keys.length, "registration", "VALID_BASE_KEYS has extra/unknown bases");
+R.check((lbc.match(/dataFile:/g) || []).length === keys.length, "registration", "_worker.js LISTING_BASE_CONFIG has extra/unknown bases");
+
+// ---------- one copy of everything: a function that exists in two files will be fixed in one and stay broken in the other ----------
+{
+  const owner = new Map(), pagesAndScripts = fs.readdirSync(ROOT).filter((f) => (/\.html$/.test(f) || (/\.js$/.test(f) && !/\.min\.js$/.test(f) && f !== "_worker.js" && !/^data/.test(f))));
+  for (const f of pagesAndScripts) {
+    const js = f.endsWith(".js") ? read(f) : [...read(f).matchAll(/<script(?![^>]*\bsrc=)(?![^>]*json)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
+    for (const m of js.matchAll(/^(?:async\s+)?function\s+(\w+)\s*\(/gm)) (owner.get(m[1]) || owner.set(m[1], new Set()).get(m[1])).add(f);
+  }
+  const shared = ["shared.js", "base.js", "hours.js", "guide.js"];
+  for (const [fn, files] of owner) { const l = [...files], sh = l.find((f) => shared.includes(f)); if (sh && l.length > 1 && !(cfg.pageOwnFunctions || []).includes(fn)) R.fail("one copy", `${fn}() is in ${sh} and again in ${l.filter((f) => f !== sh).join(", ")} — use the shared one`); else R.ok(); }
+  // the same script or stylesheet pasted into several pages, even when a name or a colour differs (the nine guides had drifted apart like that)
+  const blocks = (f, tag) => [...read(f).matchAll(tag === "style" ? /<style[^>]*>([\s\S]*?)<\/style>/g : /<script(?![^>]*\bsrc=)(?![^>]*json)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
+  const linesOf = (code) => new Set(code.replace(/(["'`])(?:(?!\1)[^\\\n]|\\.)*\1/g, '""').split("\n").map((l) => l.replace(/\s+/g, "")).filter((l) => l.length > 24));
+  for (const tag of ["script", "style"]) {
+    const all = pagesAndScripts.filter((f) => f.endsWith(".html")).map((f) => [f, linesOf(blocks(f, tag))]).concat((tag === "style" ? ["base.css", "guide.css", "page.css"] : ["shared.js", "base.js", "guide.js", "hours.js", "money.js", "motion.js"]).filter(exists).map((f) => [f, linesOf(read(f))]));
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const [a, A] = all[i], [b, B] = all[j], same = [...A].filter((l) => B.has(l)).length, small = Math.min(A.size, B.size); R.check(same < 8 || same < small * 0.5, "one copy", `${a} and ${b} carry the same ${tag === "style" ? "styles" : "code"} (${same} of ${small} lines) — keep it in one shared file, or a fix in one will miss the other`); }
+  }
+  // the public key of the "are you human" check: one place, so it can only be right or wrong everywhere
+  const keyed = fs.readdirSync(ROOT).filter((f) => /\.(html|js)$/.test(f) && /0x4[A-Za-z0-9_-]{15,}/.test(read(f))); R.check(keyed.length === 1 && keyed[0] === "shared.js", "one copy", `the human check key must be in shared.js only, found in ${keyed.join(", ")}`);
+  // "all 6 bases": a typed number of bases goes stale with the next base
+  const NUM = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"];
+  for (const f of pagesAndScripts.filter((x) => x.endsWith(".html"))) for (const m of read(f).replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]+>/g, " ").matchAll(/\b(\d{1,2}|(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen))\s+(?:US |U\.S\. |live |military )*(?:bases|installations)\b/gi)) { const n = /^\d/.test(m[1]) ? +m[1] : NUM.indexOf(m[1].toLowerCase()); R.check(n === keys.length, f, `says "${m[0]}", but there are ${keys.length} bases`); }
+  // the visitor's browser storage can be blocked, and then touching it stops the page: go through readStore/writeStore (shared.js)
+  for (const f of pagesAndScripts) if (!["shared.js", "guide.js"].includes(f)) R.check(!/\b(?:local|session)Storage\b/.test(f.endsWith(".js") ? read(f) : blocks(f, "script")), "one copy", `${f} uses localStorage directly — use readStore()/writeStore() from /shared.js, they survive a browser that blocks storage`);
+}
 
 // ---------- sitemap + robots ----------
 const sm = read("sitemap.xml");
@@ -321,6 +355,12 @@ for (const f of fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"))) {
     const rest = t.slice(m.index, m.index + 4000), close = rest.search(/\n {2}<\/div>\n/);
     if (/class="adsbygoogle"/.test(close > 0 ? rest.slice(0, close) : rest)) R.fail("ads", `${f}: an AdSense unit sits inside a pop-up/overlay — Google doesn't allow ads in pop-ups; place it in the page flow`);
   }
+}
+
+// ---------- only website files are published: everything else in the main folder must be held back in .assetsignore ----------
+{
+  const held = read(".assetsignore").split("\n").map((l) => l.trim());
+  for (const f of fs.readdirSync(ROOT)) if (!held.includes(f) && !(fs.statSync(path.join(ROOT, f)).isDirectory() ? f === "og" : /\.(html|css|js|json|txt|xml|svg|png|ico|jpg|webp)$/.test(f))) R.fail("published files", `${f} would be published on the website: add it to .assetsignore (or keep it out of the main folder)`); else R.ok();
 }
 
 // ---------- secrets anywhere in the repo ----------
