@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
-# Pre-merge check suite. Usage: checks/run.sh [fast|all|live]   (default: all)
-#   fast = static + browser (Chromium)   all = static + browser (Chromium + WebKit/iPhone Safari + Firefox) + local worker
-#   live = post-deploy check of the live site.   BROWSERS="chromium webkit" overrides the engines used by `all`.
-# Exits non-zero if ANY check fails (warnings don't fail). Run from anywhere.
+# The check suite. Usage: checks/run.sh [fast|all|live] [--fresh]   (default: all)
+#   fast = the checks that need no browser (a few seconds)
+#   all  = everything: static, quality, code, needs, mistakes, bug hunts, Chromium + WebKit (iPhone Safari) + Firefox, the real worker,
+#          and the proofs (puts every known mistake back and expects it to be refused). Whatever can't be affected by your change is
+#          not run again (checks/suite.js remembers); --fresh runs all of it.
+#   live = after a deploy: is the new version live, complete and working?
+# BROWSERS="chromium" limits the browsers. Exits non-zero if ANY check fails (warnings don't fail). Run from anywhere.
 set -u
 cd "$(dirname "$0")/.."
 export NODE_PATH="${NODE_PATH:-$(npm root -g 2>/dev/null)}"
-mode="${1:-all}"; rc=0
-run() { echo; echo "### $*"; node "$@" || rc=1; }
+git config core.hooksPath checks/hooks 2>/dev/null || true   # nothing reaches production except through checks/ship.sh
+mode="${1:-all}"; shift || true; rc=0
 case "$mode" in
-  fast) run checks/check-static.js; run checks/check-quality.js; run checks/check-browser.js ;;
-  all)  run checks/check-static.js; run checks/check-quality.js
-        for e in ${BROWSERS:-chromium webkit firefox}; do echo; echo "### browser engine: $e"; ENGINE=$e node checks/check-browser.js || rc=1; done
-        run checks/check-worker.js ;;
-  live) run checks/check-live.js --wait ;;
-  *) echo "usage: checks/run.sh [fast|all|live]"; exit 2 ;;
+  fast) node checks/suite.js fast "$@" || rc=1 ;;
+  all)  node checks/suite.js all "$@" || rc=1 ;;
+  live) node checks/check-live.js --wait || rc=1 ;;
+  *) echo "usage: checks/run.sh [fast|all|live] [--fresh]"; exit 2 ;;
 esac
 echo; if [ $rc -eq 0 ]; then echo "ALL CHECKS PASSED ($mode)"; else echo "CHECKS FAILED ($mode) — do not merge"; fi
 exit $rc

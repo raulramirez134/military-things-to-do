@@ -1,11 +1,12 @@
-// Headless-browser checks against the local files. Run: node checks/check-browser.js [base ...]
+// Headless-browser checks against the local files. Run: node checks/check-browser.js [base ...] [other-pages]    (nothing = everything)
+// "other-pages" = guides, home, search, about, privacy, terms, suggest, 404. ENGINE=webkit|firefox picks the browser, --install only downloads it.
 // Needs `playwright` (global NODE_PATH ok) and Leaflet (auto-installed to a temp dir if not found).
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), cp = require("child_process");
 const { ROOT, loadData, Report } = require("./lib");
 const cfg = require("./config");
 const ENGINE = process.env.ENGINE || "chromium";
-const R = new Report("browser" + (ENGINE === "chromium" ? "" : " / " + ENGINE));
-const only = process.argv.slice(2);
+const R = new Report("browser" + (ENGINE === "chromium" ? "" : " / " + ENGINE) + (process.argv[2] ? " / " + process.argv.slice(2).join(" ") : ""));
+const install = process.argv.includes("--install"), only = process.argv.slice(2).filter((a) => a !== "--install");
 const keys = Object.keys(cfg.bases).filter((k) => !only.length || only.includes(k));
 
 function leafletDist() {
@@ -49,6 +50,7 @@ async function newPage(b, vp, errs, bad) {
     const r = cp.spawnSync(process.execPath, [__filename, ...process.argv.slice(2)], { stdio: "inherit", env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: dir, MTD_PW_RETRY: "1" } });
     srv.close(); process.exit(r.status === null ? 1 : r.status);
   }
+  if (install) { await b.close(); srv.close(); process.exit(0); }
   for (const k of keys) {
     const base = cfg.bases[k], S = k, data = loadData(base.data), places = data.places;
     const used = [...new Set(places.map((p) => p.cat))];
@@ -108,6 +110,17 @@ async function newPage(b, vp, errs, bad) {
     await p.fill("#searchBox", probe); await p.waitForTimeout(300);
     const found = await p.evaluate((n) => [...document.querySelectorAll(".card")].filter((c) => c.offsetParent !== null && c.dataset.placename === n).length, probe);
     R.check(found >= 1, S, `searching "${probe}" didn't show that listing`); await p.fill("#searchBox", ""); await p.waitForTimeout(100);
+    // everyday words bring up every place they stand for, and nonsense brings up nothing at all (not even events)
+    const shown = () => p.evaluate(() => ({ ids: [...document.querySelectorAll(".grid .card")].filter((c) => c.offsetParent !== null).map((c) => c.dataset.placeid), events: [...document.querySelectorAll("#eventsGrid .help-card")].filter((c) => c.offsetParent !== null).length, empty: document.getElementById("emptyState").offsetParent !== null }));
+    for (const [word, cats] of [["food", ["restaurant", "grocery", "farmers", "bars"]], ["kids", ["kids"]], ["doctor", ["health"]]]) {
+      await p.fill("#searchBox", word); await p.waitForTimeout(150); const s = new Set((await shown()).ids), want = places.filter((x) => cats.includes(x.cat)), miss = want.filter((x) => !s.has(x.id));
+      R.check(!miss.length, S, `typing "${word}" shows only ${want.length - miss.length} of ${want.length} places, missing e.g. ${miss.slice(0, 3).map((x) => x.name).join(", ")}`);
+    }
+    await p.fill("#searchBox", "zzqqxx"); await p.waitForTimeout(150); const none = await shown(); R.check(!none.ids.length && !none.events && none.empty, S, `a search for nonsense ("zzqqxx") shows ${none.ids.length} places and ${none.events} events instead of "No matches"`);
+    await p.fill("#searchBox", ""); await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+    // Camp Pendleton's area buttons: North + South together are everything, nothing falls through
+    if (await p.locator(".area-tab").count()) { const got = {}; for (const a of ["north", "south", "all"]) { await p.click(`.area-tab[data-area="${a}"]`); await p.waitForTimeout(100); await p.evaluate(() => document.querySelectorAll(".show-all-btn").forEach((x) => { if (x.offsetParent !== null) x.click(); })); got[a] = (await shown()).ids.length; }
+      const want = places.filter((x) => x.area === "south").length; R.check(got.south === want && got.north === places.length - want && got.all === places.length, S, `area buttons: North shows ${got.north}, South ${got.south}, All ${got.all}; the data has ${places.length - want}, ${want}, ${places.length}`); }
     // motion layer: smooth scrolling is on, and no card is left invisible (waiting to rise in) once it has scrolled into view
     const mo = await p.evaluate(() => ({ lenis: document.documentElement.classList.contains("lenis"), api: !!window.mtdMotion }));
     R.check(mo.lenis && mo.api, S, `motion layer not running (smooth scroll ${mo.lenis}, motion.js ${mo.api})`);
@@ -166,18 +179,24 @@ async function newPage(b, vp, errs, bad) {
     await m.close();
     // ===== listing pages (first / middle / last) =====
     for (const pl of [places[0], places[Math.floor(places.length / 2)], places[places.length - 1]]) {
-      const le = [], lb = [], lp = await newPage(b, { width: 1000, height: 800 }, le, lb);
+      const le = [], lb = [], lp = await newPage(b, { width: 1000, height: 800 }, le, lb); lp.setDefaultTimeout(5000);
+      try {
       await lp.goto(`${URL0}/listing?base=${k}&id=${encodeURIComponent(pl.id)}`); await lp.waitForTimeout(500);
       const r = await lp.evaluate(() => ({ h1: (document.querySelector("h1") || {}).textContent || "", back: (document.querySelector(".back-link") || {}).getAttribute?.("href") || "", canon: (document.querySelector('link[rel="canonical"]') || {}).href || "" }));
       R.check(r.h1.trim() === pl.name, S, `listing ${pl.id}: heading is "${r.h1.trim().slice(0, 40)}", expected "${pl.name}"`);
       R.check(r.back === "/" + base.page.replace(/\.html$/, ""), S, `listing ${pl.id}: back link goes to "${r.back}", expected ${base.page}`);
       R.check(r.canon.includes(`base=${k}`) && r.canon.includes(pl.id) && !/\.html/.test(r.canon), S, `listing ${pl.id}: canonical is "${r.canon}"`);
+      // Share: the QR code is really drawn (dark and light squares), on this device
+      await lp.click("#shareBtn"); await lp.waitForTimeout(150);
+      const qr = await lp.evaluate(() => { const c = document.getElementById("qrCanvas"); if (!c || !c.getContext) return -1; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 80) dark++; return dark / (d.length / 4); });
+      R.check(qr > 0.15 && qr < 0.8, S, `listing ${pl.id}: the QR code doesn't show up (${qr < 0 ? "no drawing" : Math.round(qr * 100) + "% dark"})`);
       R.check(le.length === 0, S, `listing ${pl.id} page errors: ${le[0]}`);
+      } catch (e) { R.fail(S, `listing ${pl.id}: page broke while testing: ${e.message.split("\n")[0]} | page errors: ${le.slice(0, 2).join(" | ")}`); }
       await lp.close();
     }
   }
   // ===== guides =====
-  if (!only.length) {
+  if (!only.length || only.includes("other-pages")) {
     const seenKeys = new Set();
     for (const k of Object.keys(cfg.bases)) {
       const g = cfg.bases[k].guide, errs = [], bad = [], p = await newPage(b, { width: 900, height: 900 }, errs, bad);
@@ -208,6 +227,11 @@ async function newPage(b, vp, errs, bad) {
           const n = await p.evaluate(() => document.querySelectorAll("#resultsGrid > *").length);
           R.check(n >= 1, "search", `searching "${nm}" (${k}) returns nothing`);
         }
+        // "food" over all bases: the number is true and every one of them can be reached
+        const every = Object.keys(cfg.bases).flatMap((k) => loadData(cfg.bases[k].data).places.filter((x) => ["restaurant", "grocery", "farmers", "bars"].includes(x.cat)));
+        await p.fill("#searchInput", "food"); await p.waitForTimeout(500); for (let i = 0; i < 40 && (await p.locator(".show-more").count()); i++) { await p.click(".show-more"); await p.waitForTimeout(60); }
+        const f = await p.evaluate(() => ({ n: document.querySelectorAll("#resultsGrid .card").length, says: parseInt(document.getElementById("resultCount").textContent, 10) }));
+        R.check(f.n >= every.length && f.n === f.says, "search", `"food" on all bases: ${f.n} places can be reached, the page says ${f.says}, the data has at least ${every.length}`);
       }
       await p.close();
     }

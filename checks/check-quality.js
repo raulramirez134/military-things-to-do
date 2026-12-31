@@ -1,9 +1,9 @@
-// Base-quality checks (Q01-Q31, Q33-Q87): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
+// Base-quality checks (Q01-Q31, Q33-Q91): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
 // Scope names start with the check id ("Q07 …") so a failure says exactly which rule it broke.
 // FAIL = broken for visitors/search engines. warn = quality to-do (never blocks a ship).
 const fs = require("fs");
 const { ROOT, read, exists, loadData, Report } = require("./lib");
-const cfg = require("./config");
+const cfg = { ...require("./config"), ...require("./lists") };
 const R = new Report("quality");
 const keys = Object.keys(cfg.bases);
 const kmPerUnit = (u) => (u === "mi" ? 1.609344 : 1);
@@ -358,6 +358,35 @@ for (const f of fs.readdirSync(ROOT).filter((x) => /^(hours|money|motion|data.*)
   const src = read(f); let ok = true; try { new (require("vm").Script)(src.replace(/^const /gm, "var "), { filename: f }); } catch (e) { ok = false; }
   R.check(ok, `Q87 syntax [${f}]`, "does not parse as JavaScript");
   if (!/^data/.test(f)) R.check(!/\bdebugger\b|console\.(log|debug)\(/.test(src), `Q87 debug leftovers [${f}]`, "has console.log/debugger left in");
+}
+
+// Q88 each base's scene: one flat, smooth drawing. No letters in it (they got cut off or hidden behind shapes), no shadows or shine (the "3D" look),
+//     round line ends (no hard cuts), and everything clipped to the frame so nothing sticks out.
+for (const k of keys) {
+  const S = `Q88 scene [${k}]`, h = read(cfg.bases[k].page), box = (h.split('class="brief-graphic"')[1] || "").split("</div>")[0], svg = [...box.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].map((m) => m[0]);
+  if (!R.check(svg.length === 1, S, `needs exactly one drawing in .brief-graphic, found ${svg.length}`)) continue;
+  const v = svg[0], id = (v.match(/<clipPath id="([^"]+)"><rect width="320" height="400" rx="(\d+)"/) || [])[1];
+  R.check(/viewBox="0 0 320 400"/.test(v), S, "every scene uses the same frame: viewBox 0 0 320 400");
+  R.check(id && v.includes(`<g clip-path="url(#${id})">`) && !/<\/g>\s*<(?:path|circle|rect|ellipse|g)\b(?![\s\S]*<\/g>\s*<\/svg>)/.test(v), S, "shapes must sit inside the rounded frame (clipPath + one group), or they stick out at the edges");
+  R.check(!/<(?:filter|radialGradient|fe[A-Z]\w*|image|foreignObject)\b|filter=|drop-shadow|blur\(/.test(v), S, "keep it flat: no shadows, glow, shine or pictures inside the drawing");
+  R.check((v.match(/<linearGradient\b/g) || []).length <= 2, S, "keep it flat: at most two soft colour changes (sky, water)");
+  const hard = [...v.matchAll(/<(?:path|line|polyline)\b[^>]*\bstroke="(?!none)[^>]*>/g)].map((m) => m[0]).filter((x) => !/stroke-line(?:cap|join)="round"/.test(x));
+  R.check(!hard.length, S, `${hard.length} line(s) end in a hard cut: add stroke-linecap="round" stroke-linejoin="round" (${(hard[0] || "").slice(0, 70)})`);
+}
+// Q89 no letters inside any drawing: text in a drawing can't wrap, so on some screen it is cut off
+for (const f of [...allPages, ...fs.readdirSync(ROOT).filter((x) => x.endsWith(".svg"))]) R.check(![...read(f).matchAll(/<svg\b[\s\S]*?<\/svg>/g)].some((m) => /<(?:text|tspan)\b/.test(m[0])), `Q89 letters in a drawing [${f}]`, "has <text> inside an <svg>: write it as normal text next to the drawing");
+// Q90 ads: ads.txt names the same publisher as every page that loads ads (AdSense could not verify the site when it was missing)
+{
+  const pub = ((exists("ads.txt") ? read("ads.txt") : "").match(/^google\.com,\s*(pub-\d{16}),\s*DIRECT,\s*f08c47fec0942fa0\s*$/m) || [])[1];
+  if (R.check(pub, "Q90 ads.txt", "ads.txt must exist and contain: google.com, pub-<16 digits>, DIRECT, f08c47fec0942fa0")) for (const f of allPages) { const ids = [...new Set([...read(f).matchAll(/ca-(pub-\d+)/g)].map((m) => m[1]))]; R.check(ids.every((x) => x === pub), `Q90 ads [${f}]`, `uses publisher ${ids.join(", ")}, ads.txt says ${pub}`); }
+}
+// Q91 the sitemap is a file Google accepts: the right header, nothing but complete <url> entries, no raw "&"
+{
+  const body = sitemap.replace(/^<\?xml version="1\.0" encoding="UTF-8"\?>\s*<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/, "").replace(/<\/urlset>\s*$/, "");
+  R.check(body.length < sitemap.length - 100, "Q91 sitemap format", "sitemap.xml doesn't start with the XML header and <urlset xmlns=…>");
+  const rest = body.replace(/<url><loc>https:\/\/[^<>&\s]+(?:&amp;[^<>&\s]+)*<\/loc>(?:<lastmod>\d{4}-\d\d-\d\d<\/lastmod>)?<\/url>/g, "").replace(/<!--[\s\S]*?-->/g, "").trim();
+  R.check(!rest, "Q91 sitemap format", `sitemap.xml has something Google can't read: ${rest.slice(0, 120)}`);
+  R.check(new RegExp(`^Sitemap: ${cfg.siteUrl}/sitemap\\.xml$`, "m").test(robots), "Q91 sitemap address", `robots.txt must say exactly "Sitemap: ${cfg.siteUrl}/sitemap.xml"`);
 }
 
 process.exit(R.print() ? 0 : 1);
