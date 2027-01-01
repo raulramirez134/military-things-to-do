@@ -91,7 +91,7 @@ Q30–Q31 (strict bases: Stuttgart and Wiesbaden fail; the older bases warn): ev
 | Q63 | Camp Pendleton `area` is only `north` or `south` (missing = north) | FAIL |
 | Q64 | Data file has no BOM, no Windows line endings, ends with a newline | FAIL |
 
-### Extended page & site rules (Q65–Q91)
+### Extended page & site rules (Q65–Q92)
 | Id | Rule | Level |
 |---|---|---|
 | Q65 | Exactly one absolute https canonical per indexable page, no `.html`, no query | FAIL |
@@ -121,6 +121,7 @@ Q30–Q31 (strict bases: Stuttgart and Wiesbaden fail; the older bases warn): ev
 | Q89 | No letters inside any drawing on any page | FAIL |
 | Q90 | `ads.txt` names the same publisher as every page with ads | FAIL |
 | Q91 | The sitemap has the header Google wants and only complete entries; `robots.txt` names its exact address | FAIL |
+| Q92 | Outdoor places (zoo, garden, castle, park, golf …) don't show one timetable for the whole year: write summer and winter hours, or put the id into `sameAllYear` in `checks/lists.js` with the page that says so | FAIL on strict bases, warn on older |
 
 **Honest limits of Q31/Q58:** a listing's hours can only be as good as its source. Entries with no published schedule (showtimes, tours, chapels, school bell times, open-air sites) are allow-listed in `vagueHoursOk` with a reason; real businesses whose hours simply haven't been looked up stay as warnings until researched.
 
@@ -133,7 +134,7 @@ Per-base facts these use (`emergency`, `money`, optional `addrRe`, shared `dayTr
 **Data** — valid fields, unique ids, `dist` equals the real distance in km, pins inside the region, no three places on one pin, phone numbers of the right country (warning), closed or off-limits businesses (`neverList` in `checks/lists.js`), identical texts, the same place twice, 12-hour times. Hours: 24-hour times, `·` between groups, e.g. `Mon–Fri 9:00–17:00 · Sat 10–14 · Closed Sun`; `&` for split shifts, `11–20/22` when closing varies, `(Apr–Oct)` for seasons.
 **Opening hours and holidays** (`hours-tests.js`, `holidays-tests.js`) — how each way of writing hours is read; the public holidays of every base against the official lists for the coming years; on every holiday of the next twelve months no place is called open unless it is sure; no different hours or unreadable seasons hidden in brackets; every place that looks like it is on base says so.
 **Events** — name, description, "Typical dates"; warnings list the ones whose dates are all in the past.
-**Accidents** — `checks/baseline.json` remembers the places of the last ship: more than 3 gone, an emptied category or more than 5 unreadable hours at once are refused (`node checks/baseline.js --update` if it was on purpose). Secrets anywhere in the repository are refused.
+**Accidents** — `checks/baseline.json` remembers the places of the last ship: more than 3 gone, an emptied category, more than 5 unreadable hours at once or a place that lost its summer and winter hours are refused (`node checks/baseline.js --update` if it was on purpose). Secrets anywhere in the repository are refused.
 **Code** (`check-code.js`) — every page's scripts are read in load order as one program: unknown names, values used before they exist, buttons calling missing functions, elements that aren't there.
 **Touch** (`check-needs.js`) — servers, addresses, storage, permissions and settings that `checks/needs.js` doesn't list; libraries without a fixed version; a privacy page that doesn't say so.
 **Bug hunts** (`fuzz.js`, `tapping.js`) — random opening hours, searches, phone numbers, reviews and broken requests; a random visitor who taps, types, sorts and resizes on every base while each screen is compared with the data; every page at seven widths; lost connection, blocked storage, blocked third parties. A find is shrunk to the shortest example and kept in `checks/found-bugs.json`.

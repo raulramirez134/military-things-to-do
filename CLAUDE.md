@@ -38,6 +38,6 @@ Every repeated mistake on this site came from copies that drifted apart. Each th
 - Reviews, feedback and suggestions are shared by staging and production. Try forms on `checks/site-server.js`, never on a deployed address: a test review there is public.
 - `dist` is in kilometres on every base, also where the page shows miles. Hours are 24-hour times.
 - Places come from sources you opened: address, hours, phone and pin each looked up. "Check current hours" is honest, a guess is not.
-- `onBase:true` in the data file marks a place on an installation: US holidays count there, off base those of the country. Seasons are written with months: `Apr–Oct: Daily 9:00–18:00 · Closed Nov–Mar`.
+- `onBase:true` in the data file marks a place on an installation: US holidays count there, off base those of the country. Seasons are written with months: `Apr–Oct: Daily 9:00–18:00 · Closed Nov–Mar`. A zoo, garden or castle looked up in summer closes earlier in winter, so look for both. Directory sites are often wrong about hours: the place's own website decides, then its map entry.
 - Drawings are flat with round line ends, in the site's colours, without letters, shadow or shine. He rejected everything that looked 3D or cut off.
 - `ADMIN_KEY`, `TURNSTILE_SECRET_KEY` and `DISCORD_WEBHOOK_URL` exist only in the Cloudflare dashboard. The repository is checked for secrets.
