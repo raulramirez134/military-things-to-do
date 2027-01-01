@@ -1,4 +1,4 @@
-// Base-quality checks (Q01-Q31, Q33-Q92): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
+// Base-quality checks (Q01-Q31, Q33-Q93): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
 // Scope names start with the check id ("Q07 …") so a failure says exactly which rule it broke.
 // FAIL = broken for visitors/search engines. warn = quality to-do (never blocks a ship).
 const fs = require("fs");
@@ -182,10 +182,11 @@ for (const k of keys) {
   if (stale.length && strict) R.warn(S("Q31", "stale allow-list"), `${stale.join(", ")} now have real hours — remove from vagueHoursOk`);
 
   // Q92 outdoor places rarely keep the same hours all year: write summer and winter, or put the id into lists.sameAllYear once its own website says so
-  const OUTDOORS = /\b(zoo|zoological|safari|gardens?|garten|gartenschau|wildlife|park|pier|lighthouse|castle|palace|schloss|burg|farm|farmland|ranch|amphitheater|caves?|caverns|mine|climbing|kletterpark|golf)\b/i;
-  const NAMES_SEASON = /\b(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)\b|winter|summer|season|dusk|sunset|24/i;
-  const sameAllYear = P.filter((p) => cfg.dayTripCats.includes(p.cat) && OUTDOORS.test(p.name) && hasTime(strip(p.hours)) && !NAMES_SEASON.test(p.hours) && !/\d\/\d/.test(p.hours) && !cfg.sameAllYear[p.id]);
-  if (sameAllYear.length) (strict ? R.fail : R.warn).call(R, S("Q92", "one timetable all year"), `${sameAllYear.length} outdoor place(s) show the same hours in January and July — look up the winter hours and write both ("Apr–Oct: … · Nov–Mar: …"), or add the id to sameAllYear in checks/lists.js with the source: ${sameAllYear.slice(0, 6).map((p) => p.name).join("; ")}`);
+  //     ("24" counts as a season only in "24 hours": a pier "4:00–24:00" still has to be looked up). Hours with a date in lists.lookAgain are on the calendar anyway.
+  const OUTDOORS = /\b(zoo|zoological|safari|gardens?|garten|gartenschau|wildlife|park|pier|lighthouse|castle|palace|schloss|burg|farm|farmland|ranch|amphitheater|caves?|caverns|mine|climbing|kletterpark|golf|state beach|beach park|beach access|cable car|treetop|nature center|casemates?|tower)\b/i;
+  const NAMES_SEASON = /\b(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)\b|winter|summer|season|dusk|sunset|24\s?(?:h|hrs?|hours)\b|24\/7/i;
+  const sameAllYear = P.filter((p) => cfg.dayTripCats.includes(p.cat) && OUTDOORS.test(p.name) && hasTime(strip(p.hours)) && !NAMES_SEASON.test(p.hours) && !/\d\/\d/.test(p.hours) && !cfg.sameAllYear[p.id] && !cfg.lookAgain[p.id]);
+  if (sameAllYear.length) R.fail(S("Q92", "one timetable all year"), `${sameAllYear.length} outdoor place(s) show the same hours in January and July — look up the winter hours and write both ("Apr–Oct: … · Nov–Mar: …"), or add the id to sameAllYear in checks/lists.js with the page that says so: ${sameAllYear.slice(0, 40).map((p) => p.name).join("; ")}`);
   else R.ok();
 }
 
@@ -394,6 +395,16 @@ for (const f of [...allPages, ...fs.readdirSync(ROOT).filter((x) => x.endsWith("
   const rest = body.replace(/<url><loc>https:\/\/[^<>&\s]+(?:&amp;[^<>&\s]+)*<\/loc>(?:<lastmod>\d{4}-\d\d-\d\d<\/lastmod>)?<\/url>/g, "").replace(/<!--[\s\S]*?-->/g, "").trim();
   R.check(!rest, "Q91 sitemap format", `sitemap.xml has something Google can't read: ${rest.slice(0, 120)}`);
   R.check(new RegExp(`^Sitemap: ${cfg.siteUrl}/sitemap\\.xml$`, "m").test(robots), "Q91 sitemap address", `robots.txt must say exactly "Sitemap: ${cfg.siteUrl}/sitemap.xml"`);
+}
+
+// Q93 hours that are right today but have an end date (a closing week, a special schedule, next year's season): from that day on they need a second look
+{
+  const ids = new Set(keys.flatMap((k) => loadData(cfg.bases[k].data).places.map((p) => p.id))), DAY = 86400000;
+  for (const [id, [date, why]] of Object.entries(cfg.lookAgain)) {
+    const late = Math.floor((Date.now() - Date.parse(date)) / DAY);
+    if (!R.check(ids.has(id) && !isNaN(late), "Q93 look again", `"${id}" (${date}) in lookAgain is not a place on the site or has no date: take it out of checks/lists.js`)) continue;
+    if (late >= 0) (late > 30 ? R.fail : R.warn).call(R, "Q93 look again", `${id}: ${why}. Look the hours up, then set the next date or take it out of lookAgain in checks/lists.js (due ${date})`);
+  }
 }
 
 process.exit(R.print() ? 0 : 1);
