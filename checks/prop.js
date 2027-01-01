@@ -40,7 +40,8 @@ async function hunt(R, name, opts, rule) {
   for (let i = 0; i < runs; i++) {
     const bad = await attempt(rule, rand); if (!bad) { R.ok(); continue; }
     const min = process.env.NO_SHRINK ? bad : await shrink(rule, bad, budget, opts.seconds);
-    if (!process.env.NO_SAVE) { const all = loadBugs(); all.push({ rule: name, found: new Date().toISOString().slice(0, 10), what: min.msg.slice(0, 300), tape: min.tape }); fs.writeFileSync(BUGS, JSON.stringify(all, null, 1) + "\n"); }
+    if (!process.env.NO_SAVE && !/has been closed/.test(min.msg)) { // not a bug: somebody stopped the run and the browser with it
+      const all = loadBugs(); all.push({ rule: name, found: new Date().toISOString().slice(0, 10), what: min.msg.slice(0, 300), tape: min.tape }); fs.writeFileSync(BUGS, JSON.stringify(all, null, 1) + "\n"); }
     R.fail(scope, `${name}\n        ${min.msg}${show(min)}\n        (found after ${i + 1} tries, seed ${seed}; saved to checks/found-bugs.json and replayed on every run from now on)`);
     return false;
   }

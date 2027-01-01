@@ -217,6 +217,10 @@ for (const k of keys) {
         }
         let parsed; try { parsed = H.parseHoursString(p.hours, 6, 15); } catch (e) { R.fail(k, `hours of ${p.id} crash the parser: ${e.message}`); continue; }
         if (!parsed) continue;
+        // "… · Nov–Mar: Tue–Sun 10–16 · Closed Mon" closes on Mondays in winter only: what about the rest of the year?
+        const year = [...Array(12).keys()].map((m) => H.parseHoursString(p.hours, m, 15)).filter((q) => q && q.schedule && !q.closedForSeason);
+        const lost = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].filter((_, d) => year.some((q) => q.schedule[d] && !q.schedule[d].length) && year.some((q) => !q.schedule[d]));
+        R.check(!lost.length, k, `hours of ${p.id}: the closing day ${lost.join(", ")} counts for one season only — write it in front of the seasons ("Closed Mon · Apr–Oct: …") or in each of them: "${p.hours}"`);
         const bad = HT.sanity(parsed); if (bad) R.fail(k, `hours of ${p.id} parse to nonsense (${bad}): "${p.hours}"`);
         if (p.cat !== "bars") for (const m of String(p.hours).matchAll(/(?:^|[^\d:])(\d{1,2})\s*[–-]\s*(\d{1,2})(?![\d:])/g)) {
           const a = +m[1], z = +m[2];

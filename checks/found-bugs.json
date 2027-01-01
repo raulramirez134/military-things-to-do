@@ -17,5 +17,15 @@
    0,
    0
   ]
+ },
+ {
+  "rule": "hours: on a holiday no place is called open or closed unless that is sure, on other days the timetable counts",
+  "found": "2027-01-01",
+  "what": "is called open on Corpus Christi",
+  "tape": [
+   166,
+   531,
+   0
+  ]
  }
 ]

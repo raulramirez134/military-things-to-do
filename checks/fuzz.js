@@ -53,7 +53,9 @@ const text = (t, max) => { let s = ""; for (let i = 0, n = t.pick(max + 1); i < 
     const holidays = [0, 1, 2, 3, 4, 5, 6].flatMap((back) => [H.holidayOn(region, date - back), H.holidayOn("US", date - back)]).filter(Boolean);
     if (!holidays.length) return must(says === SAY[usual], `says "${says}", the timetable says "${SAY[usual]}"`);
     const onDay = (d) => H.getOpenStatus(p.hours, "UTC", { ...at, day: d }), week = [0, 1, 2, 3, 4, 5, 6].map(onDay), here = H.holidayOn(p.onBase ? "US" : region, date), named = /holiday/i.test(p.hours);
-    if (says === "open") { must(named || week.includes(true), "is called open at an hour when it is never open"); must(!here || !["", "eve"].includes(here.kind) || HD.SURE.test(p.hours), `is called open on ${here && here.name}`); }
+    // a bar that opened on an ordinary evening is still open at 1:00 in the morning of the holiday
+    const plan = H.parseHoursString(p.hours, at.month, at.monthDay), before = H.holidayOn(p.onBase ? "US" : region, date - 1), stillOpen = !before && ((plan && plan.schedule && plan.schedule[(at.day + 6) % 7]) || []).some((r) => minutes + 1440 >= r[0] && minutes + 1440 < r[1]);
+    if (says === "open") { must(named || week.includes(true), "is called open at an hour when it is never open"); must(!here || !["", "eve"].includes(here.kind) || HD.SURE.test(p.hours) || stillOpen, `is called open on ${here && here.name}`); }
     if (says === "closed") must(named || usual === false || !week.includes(true) || onDay(0) !== true, "is called closed although it may be open");
     if (says === "holiday") must(H.holidayOn(region, date) || H.holidayOn("US", date), "talks about a holiday on a normal day");
   });
