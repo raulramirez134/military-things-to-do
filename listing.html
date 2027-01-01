@@ -341,6 +341,7 @@ function minutesToTimeStr(mins){
 function buildOpeningHoursSpec(hoursStr){
   const parsed = parseHoursString(hoursStr, new Date().getMonth(), new Date().getDate());
   if (!parsed) return undefined; // unparseable — omit rather than guess
+  if (/\d(?:st|nd|rd|th)\b/.test(hoursStr)) return undefined; // "2nd & 4th Sat": Google knows only whole weeks
   // "closes 21 or 22" style ranges are fine for the badge but too vague for Google — omit
   if (parsed.type === "schedule" && Object.values(parsed.schedule).some(rs => rs.some(r => r.length > 2))) return undefined;
   if (parsed.type === "always_open") {

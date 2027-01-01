@@ -17,6 +17,8 @@ module.exports = {
     { re: /o'?connor brewing|smartmouth/i, why: "closed (Norfolk)" },
     { re: /cubesmart/i, why: "is called Extra Space Storage now (Norfolk)", base: "norfolk" },
     { re: /stryker golf course/i, why: "is a practice facility now, without a course (Fort Bragg)", base: "fortbragg" },
+    { re: /CDC.*Bldg 800/i, why: "Building 800 is the visitor center; the child care center has buildings 79, 832 and 862 (Ramstein)", base: "ramstein" },
+    { re: /farmers market on saturdays/i, why: "is the Wochenmarkt on the same square, which is listed (Kaiserslautern)", base: "ramstein" },
     { re: /landmark tower|sky garden/i, why: "its observation deck is closed until 2028 or later (Yokohama)", base: "yokota" },
     { re: /wolfhound/i, why: "closed for good (Camp Humphreys)", base: "humphreys" },
     { re: /jakeun zoo|작은동물원/i, why: "is a pet shop called \"Little Zoo\", not a zoo (Pyeongtaek)", base: "humphreys" },
@@ -74,6 +76,7 @@ module.exports = {
   },
   // Q93: hours that are right today but have an end (id -> [look again from this day, what ends]). A warning from that day on, after 30 days nothing ships until it is done.
   lookAgain: {
+    "alpspitzbahn": ["2027-12-01", "the closing days in spring are those of 2027, the next ones are on other days"],
     "wild-ones-filipino-restobar-anjeongri": ["2027-01-05", "its Friday hours were looked up on a holiday"],
     "shaka-bar-anjeongri": ["2027-01-05", "its Friday hours were looked up on a holiday"],
     "europa-park-rust": ["2027-01-10", "the winter season is over"],
