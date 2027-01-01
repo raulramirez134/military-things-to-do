@@ -91,7 +91,7 @@ Q30–Q31 (strict bases: Stuttgart and Wiesbaden fail; the older bases warn): ev
 | Q63 | Camp Pendleton `area` is only `north` or `south` (missing = north) | FAIL |
 | Q64 | Data file has no BOM, no Windows line endings, ends with a newline | FAIL |
 
-### Extended page & site rules (Q65–Q92)
+### Extended page & site rules (Q65–Q93)
 | Id | Rule | Level |
 |---|---|---|
 | Q65 | Exactly one absolute https canonical per indexable page, no `.html`, no query | FAIL |
@@ -121,7 +121,8 @@ Q30–Q31 (strict bases: Stuttgart and Wiesbaden fail; the older bases warn): ev
 | Q89 | No letters inside any drawing on any page | FAIL |
 | Q90 | `ads.txt` names the same publisher as every page with ads | FAIL |
 | Q91 | The sitemap has the header Google wants and only complete entries; `robots.txt` names its exact address | FAIL |
-| Q92 | Outdoor places (zoo, garden, castle, park, golf …) don't show one timetable for the whole year: write summer and winter hours, or put the id into `sameAllYear` in `checks/lists.js` with the page that says so | FAIL on strict bases, warn on older |
+| Q92 | Outdoor places (zoo, garden, castle, park, beach, cable car, golf …) don't show one timetable for the whole year: write summer and winter hours ("Summer: … · Winter: …" if the page names no months), or put the id into `sameAllYear` in `checks/lists.js` with the page that says so | FAIL |
+| Q93 | Hours that are right today but end on a date (a closing week, a special schedule, next year's season) have that date in `lookAgain` in `checks/lists.js`: a warning from that day on | FAIL after 30 days |
 
 **Honest limits of Q31/Q58:** a listing's hours can only be as good as its source. Entries with no published schedule (showtimes, tours, chapels, school bell times, open-air sites) are allow-listed in `vagueHoursOk` with a reason; real businesses whose hours simply haven't been looked up stay as warnings until researched.
 

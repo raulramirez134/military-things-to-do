@@ -200,7 +200,7 @@ module.exports = [
     rule: "Different hours on some days are written out day by day, never as a note.", check: "static", says: /different hours in a note/,
     putBack: ({ edit }) => edit("data-yokota.js", (s) => s.replace(/(id:"tokyo-national-museum",[^\n]*?hours:")[^"]*"/, '$1Tue–Sun 9:30–17:00 (Fri/Sat until 20:00) · Closed Mon"')) },
   { id: "place-gone-or-renamed", date: "2027-01-01", found: "while filling in opening hours",
-    what: "A pub near Camp Humphreys that has closed for good was still listed, a pet shop was listed as a zoo, and a storage company in Norfolk had its old name.", why: "A place was looked up once, when it was added, and never again.",
+    what: "A pub near Camp Humphreys that has closed for good was still listed, a pet shop was listed as a zoo, and a storage company in Norfolk had its old name. Later that day: a golf course at Fort Bragg that is only a driving range now, and an observation deck in Yokohama that is closed until 2028.", why: "A place was looked up once, when it was added, and never again.",
     rule: "Places known to be gone, renamed or not what they seemed are on a list; none of them can come back.", check: "static", says: /"The Wolfhound Irish Pub" must not be listed/,
     putBack: ({ edit }) => edit("data-humphreys.js", (s) => s.replace('name:"Backporch Bar"', 'name:"The Wolfhound Irish Pub"')) },
   { id: "closing-day-lost-between-seasons", date: "2027-01-01", found: "while filling in opening hours",
@@ -211,4 +211,8 @@ module.exports = [
     what: "Parks, zoos and castles showed their summer hours all year: on a January afternoon the Gartenschau in Kaiserslautern, closed until March 20, was called \"Open now\".", why: "The hours were looked up once, in summer.",
     rule: "A place with summer and winter hours can't lose them again, and an outdoor place with one timetable for the whole year is refused on a new base until its own website confirms it.", check: "static", says: /gartenschau-kaiserslautern.* had summer and winter hours/,
     putBack: ({ edit }) => edit("data.js", (s) => s.replace(/(id:"gartenschau-kaiserslautern",[^\n]*?hours:")[^"]*"/, '$1Daily 9:00–19:00"')) },
+  { id: "old-bases-only-warned", date: "2027-01-01", found: "while checking the outdoor places the rule for summer and winter hours had only warned about",
+    what: "On a January evening San Onofre State Beach was called open two hours too long, the Parthenon in Nashville was called closed on Mondays, and the San Clemente Pier closed at 22:00 instead of midnight.", why: "On the seven older bases the rule only gave a warning, and its list of outdoor words knew no beaches, cable cars or towers.",
+    rule: "An outdoor place with one timetable for the whole year is refused on every base until the page that confirms it is written down.", check: "quality", says: /one timetable all year \[camppendleton\][\s\S]*San Onofre State Beach/,
+    putBack: ({ edit }) => edit("data-camppendleton.js", (s) => s.replace(/(id:"san-onofre-state-beach",[^\n]*?hours:")[^"]*"/, '$1Daily 6:00–22:00"')) },
 ];

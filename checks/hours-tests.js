@@ -88,10 +88,20 @@ const CASES = [
   ["Daily 10:00–23:00 · Closed 2nd & 4th Sun", 0, "12:00", 1, true, 17],
   ["Daily 10:00–23:00 · Closed 2nd & 4th Sun", 6, "12:00", 1, true, 9],
   ["Daily 10:00–23:00 · Closed 2nd & 4th Sun", 0, "12:00", 1, null],
+  ["Daily 8:30–16:45 · Closed Apr 12–16, Apr 19–23 & Apr 26–29", 2, "12:00", 4, false, 20],
+  ["Daily 8:30–16:45 · Closed Apr 12–16, Apr 19–23 & Apr 26–29", 6, "12:00", 4, true, 17],
+  ["Daily 8:30–16:45 · Closed Apr 12–16, Apr 19–23 & Apr 26–29", 2, "12:00", 1, true, 5],
   // a season in front holds until the next one
   ["Apr–Oct: Mon–Sat 9:00–16:30 · Sun 10:00–16:30 · Nov–Mar: Thu–Sat 9:00–15:00", 3, "12:00", 7, true],
   ["Apr–Oct: Mon–Sat 9:00–16:30 · Sun 10:00–16:30 · Nov–Mar: Thu–Sat 9:00–15:00", 3, "12:00", 1, null],
   ["Apr–Oct: Mon–Sat 9:00–16:30 · Sun 10:00–16:30 · Nov–Mar: Thu–Sat 9:00–15:00", 4, "15:30", 1, false],
+  // "Summer" and "Winter" without months: sure in the middle of each, unsure between them
+  ["Summer: Daily 6:30–18:00 · Winter: Daily 6:30–16:00", 3, "17:00", 7, true],
+  ["Summer: Daily 6:30–18:00 · Winter: Daily 6:30–16:00", 3, "17:00", 1, false],
+  ["Summer: Daily 6:30–18:00 · Winter: Daily 6:30–16:00", 3, "12:00", 12, true],
+  ["Summer: Daily 6:30–18:00 · Winter: Daily 6:30–16:00", 3, "12:00", 4, null],
+  ["Mar: Daily 10:00–16:00 · Apr–Oct: Daily 10:00–18:00", 3, "17:00", 3, false],
+  ["Mar: Daily 10:00–16:00 · Apr–Oct: Daily 10:00–18:00", 3, "17:00", 7, true],
   // "Mon–Sat all year, or only Mar–Oct?" and seasons without months → unsure
   ["Tue–Sat 9:00–17:00 · Sun 12:00–17:00 (Mar–Oct) · Closed Mon", 3, "12:00", 1, null],
   ["Daily 9:00–19:00 (May–Sep) · 9:00–18:00 (Mar, Apr & Oct) · 9:00–16:00 (Nov–Feb)", 3, "17:00", 12, false],
@@ -118,6 +128,7 @@ const LINES = [
   ["Closed Mon · Mar, Apr & Oct: Tue–Sun 10:00–18:00 · May–Sep: Tue–Sun 10:00–19:00 · Closed Nov–Feb", 4],
   ["Daily 9:00–18:00 (Apr–Oct) · Daily 10:00–16:00 (Nov–Mar)", 2], ["Mar 20–Nov 1: Daily 9:00–19:00 · Closed Nov 2–Mar 19", 2],
   ["Mon–Wed 11:00–21:00 (US holidays 15:00–21:00) · Thu 11:00–22:00", 1],
+  ["Summer: Daily 6:30–18:00 · Winter: Daily 6:30–16:00", 2],
 ];
 
 function loadHours(root) {

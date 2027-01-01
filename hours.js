@@ -114,14 +114,19 @@ function parseTimeRanges(spec){
   }
   return ranges.length ? ranges : null;
 }
-// "Mar–Oct", "Mar, Apr & Oct", "Dec 30–Jan 3", "Dec 24–25" → is today inside it? null = not a period, "unknown" = today isn't given
+// "Mar–Oct", "Mar, Apr & Oct", "Dec 30–Jan 3", "Dec 24–25", "Summer" → is today inside it? null = not a period, "unknown" = today isn't given
 function periodContains(text, month, monthDay){
   const parts = text.trim().split(/\s*(?:,|&|\band\b)\s*|\s{2,}/);
   if (parts.length > 1) {
     const inside = parts.map(p => periodContains(p, month, monthDay));
     return inside.includes(null) ? null : inside.includes("unknown") ? "unknown" : inside.includes(true);
   }
-  const m = text.trim().toLowerCase().match(/^([a-z]{3})[a-z]*\.?\s*(\d{1,2})?(?:\s*[–-]\s*(?:([a-z]{3})[a-z]*\.?)?\s*(\d{1,2})?)?$/);
+  const word = text.trim().toLowerCase();
+  if (word === "summer" || word === "winter") { // no months given: sure in June–August and December–February, in between nobody knows
+    const now = [5, 6, 7].includes(month) ? "summer" : [11, 0, 1].includes(month) ? "winter" : "";
+    return now ? word === now : "unknown";
+  }
+  const m = word.match(/^([a-z]{3})[a-z]*\.?\s*(\d{1,2})?(?:\s*[–-]\s*(?:([a-z]{3})[a-z]*\.?)?\s*(\d{1,2})?)?$/);
   if (!m) return null;
   const a = MONTH_ABBR_MAP[m[1]], b = m[3] ? MONTH_ABBR_MAP[m[3]] : a;
   if (a === undefined || b === undefined) return null;
@@ -140,14 +145,14 @@ function parseHoursString(hoursStr, month, monthDay){
   }
   if (/^open 24 hours/i.test(str) || /^(?:open\s+)?(?:24\/7|24\s*hrs?|24 hours)$/i.test(str)) return { type: "always_open" };
   // a single leading label: "Office: Mon–Fri ...", "Leasing office: ...", "Office Mon–Fri ..."
-  str = str.replace(/^[a-z][a-z .\/-]{0,30}:\s*(?=(?:mon|tue|wed|thu|fri|sat|sun|daily)\b)/i, "")
+  str = str.replace(/^([a-z][a-z .\/-]{0,30}):\s*(?=(?:mon|tue|wed|thu|fri|sat|sun|daily)\b)/i, (all, text) => periodContains(text) === null ? "" : all) // not "Winter:" or "May:"
            .replace(/^office\s+(?=(?:mon|tue|wed|thu|fri|sat|sun|daily)\b)/i, "");
   // "Tue-Thu 24hrs", "Sat open 24 hours" → 0-24
   str = str.replace(/\b(?:open\s+)?24\s*(?:hours|hrs|h)\b|\b24\/7\b/gi, "0-24");
   // notes in parentheses must not be split apart below
   str = str.replace(/\([^)]*\)/g, m => m.replace(/[,·]/g, " "));
-  // "Mon-Fri 7:00-21:00, Sat 10-16" → comma after a time and before a word starts a new group
-  str = str.replace(/(\d)\s*,\s*(?=[a-z])/gi, "$1 · ");
+  // "Mon-Fri 7:00-21:00, Sat 10-16" → comma after a time and before a word starts a new group; "Closed Apr 12–16, Apr 19–23" stays together
+  str = str.replace(/(\d)\s*,\s*(?=[a-z])(?!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d)/gi, "$1 · ");
   const groups = str.split(/\s*·\s*|\s+\.\s+/).map(g=>g.trim()).filter(Boolean);
   if (!groups.length) return null;
   const schedule = {};

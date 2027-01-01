@@ -80,6 +80,7 @@ const M = [
   ["Q25 essential category (banking) missing", "quality", () => edit("data-campbell.js", (s) => s.replace(/cat:"banking"/g, 'cat:"services"')), /Q25/],
   ["Q30 category left with no listings (Stuttgart)", "quality", () => edit("data-stuttgart.js", (s) => s.replace(/cat:"tailor"/g, 'cat:"services"')), /Q30/],
   ["Q31 vague hours on a Stuttgart listing", "quality", () => edit("data-stuttgart.js", (s) => s.replace(/(id:"kelley-auto-skills"[^\n]*?hours:)"[^"]*"/, '$1"Hours posted at the shop"')), /Q31/],
+  ["Q93 hours shown long after their last day", "quality", () => edit("checks/lists.js", (s) => s.replace('"parthenon-nashville": ["2027-03-12"', '"parthenon-nashville": ["2026-03-12"')), /Q93 look again[\s\S]*parthenon-nashville/],
   ["Q27 listing with no hours text", "quality", () => edit("data-yokota.js", (s) => s.replace(/hours:"[^"]+"/, 'hours:""')), /Q27/],
   ["Q28 events section loses its dates", "quality", () => edit("yokota.html", (s) => s.replace(/Typical dates/g, "Dates")), /Q28/],
   ["Q29 sitemap date in the future", "quality", () => edit("sitemap.xml", (s) => s.replace(/<lastmod>[^<]+/, "<lastmod>2099-01-01")), /Q29/],
