@@ -412,6 +412,7 @@ for (const f of fs.readdirSync(ROOT).filter((f) => f.endsWith(".html"))) {
     if (d.added.length || d.removed.length) R.info(d.base, `${d.dTotal >= 0 ? "+" : ""}${d.dTotal} listings (${d.added.length} added${d.removed.length ? `, ${d.removed.length} removed: ${d.removed.slice(0, 6).join(", ")}` : ""}); by category ${Object.entries(d.catChanges).map(([c, n]) => `${c} ${n > 0 ? "+" : ""}${n}`).join(", ") || "—"}`);
     R.check(d.removed.length <= 3, d.base, `${d.removed.length} listings disappeared since the last ship (${d.removed.slice(0, 5).join(", ")}…) — if intentional, run: node checks/baseline.js --update`);
     R.check(!d.catsGone.length, d.base, `category fully emptied since the last ship: ${d.catsGone}`);
+    R.check(!d.seasonLost.length, d.base, `${d.seasonLost.slice(0, 5).join(", ")} had summer and winter hours and now shows the same hours all year — in winter that says "Open now" at a closed gate; write the seasons: "Apr–Oct: Daily 9:00–18:00 · Closed Nov–Mar" (really the same all year now? node checks/baseline.js --update)`);
     if (d.hoursLost.length) R.check(d.hoursLost.length <= 5, d.base, `${d.hoursLost.length} listings' hours stopped being readable by the Open/Closed badge since the last ship (${d.hoursLost.slice(0, 5).join(", ")}) — a hours.js change probably broke a format`);
     if (d.hoursLost.length && d.hoursLost.length <= 5) R.warn(d.base, `hours no longer readable for: ${d.hoursLost.join(", ")}`);
   }

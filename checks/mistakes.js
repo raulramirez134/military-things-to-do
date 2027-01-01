@@ -207,4 +207,8 @@ module.exports = [
     what: "A place with summer and winter hours showed no badge on its closing day for half the year.", why: "\"Closed Mon\" at the end of the text was read as part of the winter hours.",
     rule: "A closing day that holds all year stands in front of the seasons.", check: "static", says: /closing day .* counts for one season only/,
     putBack: ({ edit }) => edit("data.js", (s) => s.replace(/(id:"kupferbergwerk-fischbach",[^\n]*?hours:")[^"]*"/, '$1Mar 15–Nov 1: Tue–Sun 10:00–17:00 · Nov 2–Mar 14: Tue–Sun 11:00–14:30 · Closed Mon"')) },
+  { id: "summer-hours-in-winter", date: "2027-01-01", found: "while filling in opening hours, on a winter day",
+    what: "Parks, zoos and castles showed their summer hours all year: on a January afternoon the Gartenschau in Kaiserslautern, closed until March 20, was called \"Open now\".", why: "The hours were looked up once, in summer.",
+    rule: "A place with summer and winter hours can't lose them again, and an outdoor place with one timetable for the whole year is refused on a new base until its own website confirms it.", check: "static", says: /gartenschau-kaiserslautern.* had summer and winter hours/,
+    putBack: ({ edit }) => edit("data.js", (s) => s.replace(/(id:"gartenschau-kaiserslautern",[^\n]*?hours:")[^"]*"/, '$1Daily 9:00–19:00"')) },
 ];

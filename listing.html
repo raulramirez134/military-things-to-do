@@ -462,7 +462,7 @@ function initPage(){
     <div class="detail-grid">
       <div class="detail-card"><span class="ic">${fieldIcons.address}</span><div><div class="k">Address</div><div class="v">${place.addr}</div></div></div>
       <div class="detail-card"><span class="ic">${fieldIcons.distance}</span><div><div class="k">Distance from ${refWordForPlace}</div><div class="v">${distText}</div></div></div>
-      <div class="detail-card"><span class="ic">${fieldIcons.hours}</span><div><div class="k">Hours</div><div class="v">${place.hours} ${openBadge(openNow)}${holidayWhy ? `<div class="holiday-why">${holidayWhy}</div>` : ""}</div></div></div>
+      <div class="detail-card"><span class="ic">${fieldIcons.hours}</span><div><div class="k">Hours</div><div class="v">${hoursHTML(place.hours)} ${openBadge(openNow)}${holidayWhy ? `<div class="holiday-why">${holidayWhy}</div>` : ""}</div></div></div>
       <div class="detail-card"><span class="ic">${fieldIcons.phoneField}</span><div><div class="k">Phone</div><div class="v">${place.phone ? place.phone : "Not listed"}</div></div></div>
     </div>
 

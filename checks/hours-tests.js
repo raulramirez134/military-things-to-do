@@ -111,12 +111,21 @@ const CASES = [
   ["Emergency Dept. 24/7 · Appointment line Mon–Fri 7:15–16:45", 1, "03:00", 7, null],
 ];
 
+// How a text is printed: each season on its own line, everything else stays on one
+const LINES = [
+  ["Mon–Fri 9:00–17:00 · Sat 10:00–14:00 · Closed Sun", 1], ["Daily 10:00–23:00 · Closed 2nd & 4th Sun", 1], ["Open 24 hours", 1], ["", 1],
+  ["Apr–Oct: Mon–Sat 9:00–19:00 · Sun 11:30–17:30 · Nov–Mar: Mon–Sat 9:00–17:00 · Sun 11:30–17:00", 2],
+  ["Closed Mon · Mar, Apr & Oct: Tue–Sun 10:00–18:00 · May–Sep: Tue–Sun 10:00–19:00 · Closed Nov–Feb", 4],
+  ["Daily 9:00–18:00 (Apr–Oct) · Daily 10:00–16:00 (Nov–Mar)", 2], ["Mar 20–Nov 1: Daily 9:00–19:00 · Closed Nov 2–Mar 19", 2],
+  ["Mon–Wed 11:00–21:00 (US holidays 15:00–21:00) · Thu 11:00–22:00", 1],
+];
+
 function loadHours(root) {
   const ctx = { Intl, Date, Math, String, Object, Array, Set, parseInt };
   vm.createContext(ctx);
   // const declarations stay in the script scope, so expose what we test
   vm.runInContext(fs.readFileSync(path.join(root, "hours.js"), "utf8") +
-    "\n;this.__h = { parseHoursString, getOpenStatus, getNowInTimeZone, HOURS_UNCERTAINTY_MARKERS, periodContains, SEASON_WORDS, HOLIDAYS, HOLIDAY_REGION, KOREAN_MOON_DAYS, dayNumber, weekdayOf, holidaysOf, holidayOn, holidayFor, openState, openBadge, holidayReason, holidayNotice };", ctx, { filename: "hours.js" });
+    "\n;this.__h = { parseHoursString, getOpenStatus, getNowInTimeZone, HOURS_UNCERTAINTY_MARKERS, periodContains, SEASON_WORDS, HOLIDAYS, HOLIDAY_REGION, KOREAN_MOON_DAYS, dayNumber, weekdayOf, holidaysOf, holidayOn, holidayFor, openState, openBadge, hoursLines, hoursHTML, holidayReason, holidayNotice };", ctx, { filename: "hours.js" });
   return ctx.__h;
 }
 
@@ -129,7 +138,10 @@ function runCases(h) {
     catch (e) { got = "THREW " + e.message; }
     if (got !== want) failures.push(`"${s}" on day ${day} at ${hm} (month ${month}): want ${want}, got ${got}`);
   }
-  return { total: CASES.length, failures };
+  for (const [text, want] of LINES) { const lines = h.hoursLines(text); if (lines.length !== want || lines.join(" · ") !== text) failures.push(`"${text}" is printed on ${lines.length} line(s), not ${want}: ${lines.join(" / ")}`); }
+  const html = h.hoursHTML("Apr–Oct: Mon & Wed 9:00–17:00 · Sat <10:00 · Closed Nov–Mar"), shown = html.replace(/<br>/g, " | ").replace(/<\/?span[^>]*>/g, "");
+  if (shown !== "Apr–Oct: Mon &amp; Wed 9:00–17:00 · Sat &lt;10:00 | Closed Nov–Mar" || (html.match(/<span/g) || []).length !== 3) failures.push(`hours are printed as ${html}`);
+  return { total: CASES.length + LINES.length + 1, failures };
 }
 
 // Every parsed schedule must be sane: 0 ≤ start < end ≤ 48h, days 0–6 and 7 for holidays

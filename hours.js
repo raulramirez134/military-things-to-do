@@ -415,6 +415,23 @@ function openState(place, baseKey, timeZone, now){
   if (answers.size === 1) return answers.has(true) ? "open" : answers.has(false) ? "closed" : "";
   return holiday ? "holiday" : "";
 }
+
+// For printing: a text with seasons gets a line for each of them, "Apr–Oct: …", "Nov–Mar: …", "Closed Dec 24–26"
+function hoursLines(hours){
+  const isPeriod = (text) => text && periodContains(text, 0, 1) !== null, lines = [];
+  for (const part of String(hours || "").split(/\s*·\s*/)) {
+    const front = part.match(/^([^:]{3,20}?):\s*(?=[a-z])/i), behind = part.match(/\(([^)]*)\)$/), closed = part.match(/^closed\s+(.+)$/i);
+    if (!lines.length || [front, behind, closed].some(m => m && isPeriod(m[1]))) lines.push(part);
+    else lines[lines.length - 1] += " · " + part;
+  }
+  return lines;
+}
+// The same as HTML. Each part is a block of its own, so "Sat–Sun" is never torn from its times at the end of a line
+function hoursHTML(hours){
+  const block = (text) => `<span style="display:inline-block">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>`;
+  return hoursLines(hours).map(line => line.split(" · ").map((text, i, all) => block(i < all.length - 1 ? text + " ·" : text)).join(" ")).join("<br>");
+}
+
 function openBadge(state){
   return state === "open" ? `<span class="open-badge open">● Open now</span>`
     : state === "closed" ? `<span class="open-badge closed">● Closed now</span>`

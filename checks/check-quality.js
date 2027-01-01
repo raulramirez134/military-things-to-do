@@ -1,4 +1,4 @@
-// Base-quality checks (Q01-Q31, Q33-Q91): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
+// Base-quality checks (Q01-Q31, Q33-Q92): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
 // Scope names start with the check id ("Q07 …") so a failure says exactly which rule it broke.
 // FAIL = broken for visitors/search engines. warn = quality to-do (never blocks a ship).
 const fs = require("fs");
@@ -180,6 +180,13 @@ for (const k of keys) {
   else R.ok();
   const stale = Object.keys(cfg.vagueHoursOk).filter((id) => P.some((p) => p.id === id && hasTime(strip(p.hours))));
   if (stale.length && strict) R.warn(S("Q31", "stale allow-list"), `${stale.join(", ")} now have real hours — remove from vagueHoursOk`);
+
+  // Q92 outdoor places rarely keep the same hours all year: write summer and winter, or put the id into lists.sameAllYear once its own website says so
+  const OUTDOORS = /\b(zoo|zoological|safari|gardens?|garten|gartenschau|wildlife|park|pier|lighthouse|castle|palace|schloss|burg|farm|farmland|ranch|amphitheater|caves?|caverns|mine|climbing|kletterpark|golf)\b/i;
+  const NAMES_SEASON = /\b(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)\b|winter|summer|season|dusk|sunset|24/i;
+  const sameAllYear = P.filter((p) => cfg.dayTripCats.includes(p.cat) && OUTDOORS.test(p.name) && hasTime(strip(p.hours)) && !NAMES_SEASON.test(p.hours) && !/\d\/\d/.test(p.hours) && !cfg.sameAllYear[p.id]);
+  if (sameAllYear.length) (strict ? R.fail : R.warn).call(R, S("Q92", "one timetable all year"), `${sameAllYear.length} outdoor place(s) show the same hours in January and July — look up the winter hours and write both ("Apr–Oct: … · Nov–Mar: …"), or add the id to sameAllYear in checks/lists.js with the source: ${sameAllYear.slice(0, 6).map((p) => p.name).join("; ")}`);
+  else R.ok();
 }
 
 // ================= extended data rules (Q33–Q64): every listing in every base =================

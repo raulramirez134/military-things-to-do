@@ -115,7 +115,7 @@ function cardHTML(p){
       <div class="card-addr">${esc(p.addr)}</div>
       <div class="card-meta">
         <span class="dist">${distText}</span>
-        <span>${esc(p.hours)}</span>
+        <span>${hoursHTML(p.hours)}</span>
       </div>
       <div class="card-actions">
         <a class="action-btn" href="/listing?base=${CURRENT_BASE_KEY}&id=${p.id}">${detailIcon} Details &amp; reviews</a>

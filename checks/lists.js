@@ -29,6 +29,21 @@ module.exports = {
   dayTripCats: ["attraction","museum","outdoors","castles","ski","wine","mountains","coast","beaches","historic","culture","sandiego","tokyo","seoul","dmz","nashville","lakes","onsen","rec","kids"],
   // Bases held to the stricter fill rules (Q30 every category populated, Q31 no avoidable vague hours). Every new base goes here from day one.
   strictBases: ["stuttgart", "wiesbaden"],
+  // Q92: outdoor places that really keep the same hours all year (id -> where that is written). Anything else needs summer and winter hours.
+  sameAllYear: {
+    "heidelberg-castle": "schloss-heidelberg.de: courtyard and cellar \"ganzjährig\" 9:00–18:00 (Jan 2027)",
+    "virginia-zoo": "virginiazoo.org: open daily 9:30–16:00 (Jan 2027)",
+    "san-diego-zoo-safari-park": "sdzsafaripark.org and its fact sheet: 9:00–17:00, longer on special dates (Jan 2027)",
+    "leo-carrillo-ranch": "carlsbadca.gov: open daily 9:00–17:00 (Jan 2027)",
+    "bluebird-gap-farm": "map entry and two directories: daily 9:00–17:00, the city's page names no seasons (Jan 2027)",
+    "animal-club-pyeongtaek": "indoors",
+    "slick-city-action-park": "indoors",
+    "maxell-aqua-park-shinagawa": "indoors",
+    "fun-park-kaiserslautern": "indoors",
+    "junges-schloss-stuttgart": "museum, no seasons on its website (Nov 2026)",
+    "landesmuseum-wuerttemberg": "museum, no seasons on its website (Nov 2026)",
+    "sweet-valley-ranch": "opens on event dates only",
+  },
   // Q31 allow-list: listings whose hours genuinely cannot be written as a time (id -> why). Anything else with vague hours must be filled in.
   vagueHoursOk: {
     "panzer-exchange-food-court": "each outlet posts its own times; no single published schedule",
