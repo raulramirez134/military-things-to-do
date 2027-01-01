@@ -1,4 +1,4 @@
-// Base-quality checks (Q01-Q31, Q33-Q93): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
+// Base-quality checks (Q01-Q31, Q33-Q95): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
 // Scope names start with the check id ("Q07 …") so a failure says exactly which rule it broke.
 // FAIL = broken for visitors/search engines. warn = quality to-do (never blocks a ship).
 const fs = require("fs");
@@ -405,6 +405,29 @@ for (const f of [...allPages, ...fs.readdirSync(ROOT).filter((x) => x.endsWith("
     if (!R.check(ids.has(id) && !isNaN(late), "Q93 look again", `"${id}" (${date}) in lookAgain is not a place on the site or has no date: take it out of checks/lists.js`)) continue;
     if (late >= 0) (late > 30 ? R.fail : R.warn).call(R, "Q93 look again", `${id}: ${why}. Look the hours up, then set the next date or take it out of lookAgain in checks/lists.js (due ${date})`);
   }
+}
+
+// Q94 somebody looked up the hours of every place at the source, and not too long ago (checks/looked-up.json, written by checks/looked-up.js)
+{
+  const L = require("./looked-up"), known = L.read(), old = {}, tooOld = [];
+  for (const k of keys) for (const p of loadData(cfg.bases[k].data).places) {
+    const was = (known[k] || {})[p.id], now = L.fingerprint(p.hours);
+    if (!was || was.print !== now) { R.fail("Q94 hours without a lookup", `${k}: "${p.id}" ${was ? `has new hours (${p.hours})` : "is new"}. Look them up on the place's own website, then run: node checks/looked-up.js ${p.id}`); continue; }
+    if (!/\d:\d\d|\d\s*[–-]\s*\d|^Open 24 hours$/.test(p.hours || "")) continue; // a square, a trail, "by appointment": nothing that gets old
+    const months = L.age(was.month);
+    if (months >= 12) tooOld.push(p.id); else if (months >= 6) (old[k] = old[k] || []).push(p.id);
+  }
+  if (tooOld.length) R.fail("Q94 hours too old", `nobody has looked up the hours of ${tooOld.length} place(s) for a year: ${tooOld.slice(0, 12).join(", ")}${tooOld.length > 12 ? " …" : ""}. Look them up, then run node checks/looked-up.js <id> <id> …`);
+  const n = Object.entries(old).map(([k, ids]) => `${k} ${ids.length}`);
+  if (n.length) R.warn("Q94 hours getting old", `looked up half a year ago or longer: ${n.join(", ")}. "node checks/looked-up.js --oldest 100" says which ones to do next`);
+}
+
+// Q95 the name says what a place is, and the category says something else: nobody finds the Main Exchange under Banking
+{
+  const SAYS = [[/\b(?:main|post) exchange\b/i, "shopping"], [/\bcommissary\b/i, "grocery"], [/\bpost office\b/i, "services"], [/\bcredit union\b/i, "banking"], [/\bbowling\b/i, "rec"],
+    [/\b(?:fitness center|gym)\b/i, "fitness"], [/\btattoo\b/i, "tattoo"], [/\b(?:animal hospital|pet hospital|veterinary hospital)\b/i, "pets"], [/\bself[ -]?storage\b/i, "storage"]];
+  for (const k of keys) { const D = loadData(cfg.bases[k].data), own = Object.keys(D.catLabels || {}); for (const p of D.places) for (const [re, cat] of SAYS) if (re.test(p.name.replace(/\([^)]*\)/g, "")) && own.includes(cat))
+    R.check(p.cat === cat, "Q95 wrong category", `${k}: "${p.name}" is filed under "${p.cat}", people look for it under "${cat}"`); }
 }
 
 process.exit(R.print() ? 0 : 1);

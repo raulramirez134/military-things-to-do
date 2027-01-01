@@ -222,6 +222,9 @@ for (const k of keys) {
         const lost = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].filter((_, d) => year.some((q) => q.schedule[d] && !q.schedule[d].length) && year.some((q) => !q.schedule[d]));
         R.check(!lost.length, k, `hours of ${p.id}: the closing day ${lost.join(", ")} counts for one season only — write it in front of the seasons ("Closed Mon · Apr–Oct: …") or in each of them: "${p.hours}"`);
         const bad = HT.sanity(parsed); if (bad) R.fail(k, `hours of ${p.id} parse to nonsense (${bad}): "${p.hours}"`);
+        // "8–12, 1–5": the afternoon starts before the morning is over
+        const clock = (v) => Math.floor(v / 60) + (v % 60 ? ":" + String(v % 60).padStart(2, "0") : ""), turned = [parsed, ...year].flatMap((q) => Object.values(q.schedule || {})).map((rs) => rs.find((r, i) => i && r[0] < rs[i - 1][1])).find(Boolean);
+        R.check(!turned, k, `hours of ${p.id} look like 12-hour time ("${turned ? turned.slice(0, 2).map(clock).join("–") : ""}" comes after a later time) — write 24-hour times: "${p.hours}"`);
         if (p.cat !== "bars") for (const m of String(p.hours).matchAll(/(?:^|[^\d:])(\d{1,2})\s*[–-]\s*(\d{1,2})(?![\d:])/g)) {
           const a = +m[1], z = +m[2];
           R.check(!(a >= 7 && a <= 14 && z >= 1 && z <= 7), k, `hours of ${p.id} look like 12-hour time ("${m[0].trim()}" would mean open past midnight) — write 24-hour times: "${p.hours}"`);

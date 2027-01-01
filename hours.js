@@ -14,6 +14,7 @@
 //   "Daily 9:00–17:00 (Apr–Oct) · Closed Nov–Mar"          "Daily 9:00–17:00 · Closed Dec 30–Jan 3"
 //   "Apr–Oct: Mon–Sat 9:00–17:00 · Sun 10:00–17:00 · Nov–Mar: Sat 10:00–14:00"
 //   "Daily 10:00–23:00 · Closed 2nd & 4th Sun"             (big stores in Korea)
+//   "1st Sun of the month 11:00–17:00"                     "Tue & Thu 10:00–17:00 · 2nd & 4th Sat 10:00–16:00"
 //   "Mon 5-24 · Tue-Thu 24hrs · Sat open 24 hours"
 //   "Office: Mon–Fri 9:30–18:00"      (a single leading label is dropped)
 //
@@ -134,6 +135,13 @@ function periodContains(text, month, monthDay){
   const start = a * 32 + (+m[2] || 1), end = b * 32 + (+m[4] || (m[3] || !m[2] ? 31 : +m[2])), now = month * 32 + (monthDay || 15);
   return start <= end ? now >= start && now <= end : now >= start || now <= end;
 }
+// "2nd & 4th Sun", "1st Sunday of the month": { day, today: is this week's the one (null = today isn't given), rest: what follows }, or null
+function nthDay(text, monthDay){
+  const m = text.trim().match(/^((?:\d(?:st|nd|rd|th)\s*(?:,|&|\band\b)?\s*)+)([a-z]+?)s?(?:\s+of\s+(?:the|each|every)\s+month)?(?:\s*(?:,|&|\band\b)\s*|\s+(?=\d)|$)(.*)$/i);
+  const day = m && parseDayToken(m[2]);
+  if (!m || day === null) return null;
+  return { day, today: monthDay === undefined ? null : m[1].includes(String(Math.ceil(monthDay / 7))), rest: m[3].trim() };
+}
 const SEASON_WORDS = /\b(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec|January|February|March|April|August|September|October|November|December|[Ww]inter|[Ss]ummer|[Ss]pring|[Aa]utumn|[Ss]eason)\b/;
 // month: 0–11 and monthDay: 1–31 are needed only for texts that name months or dates; without them those return null
 function parseHoursString(hoursStr, month, monthDay){
@@ -157,13 +165,13 @@ function parseHoursString(hoursStr, month, monthDay){
   if (!groups.length) return null;
   const schedule = {};
   const fromGeneric = {};
-  const closedDays = new Set();
+  const closedDays = new Set(), onSomeWeeks = new Set();
   let closedOther = false, otherRanges = null, prevDays = null, closedNow = false;
   let label = null, withSeason = 0, withoutSeason = 0;
   for (let group of groups) {
     // A season in front ("Apr–Oct: Mon–Fri 9–17 · Sat 10–14") holds until the next one, a season behind ("… (Apr–Oct)") for its group.
     // Other notes in parentheses are dropped, unless they speak of a season that can't be read ("to 16:00 in winter"): then nobody knows.
-    group = group.replace(/^([^:]{3,20}?):\s*(?=[a-z])/i, (all, text) => {
+    group = group.replace(/^([^:]{3,20}?):\s*(?=[a-z]|\d(?:st|nd|rd|th)\b)/i, (all, text) => {
       const inside = periodContains(text, month, monthDay);
       if (inside === null) return all;
       label = inside; return "";
@@ -184,13 +192,15 @@ function parseHoursString(hoursStr, month, monthDay){
       if (inside === "unknown") return null;
       if (inside !== null) { closedNow = closedNow || inside; continue; }
       if (skip) continue;
-      const nth = closedMatch[1].match(/^((?:\d(?:st|nd|rd|th)\s*(?:,|&|and)?\s*)+)([a-z]+)$/i); // "Closed 2nd & 4th Sun"
-      if (nth && parseDayToken(nth[2]) !== null) {
-        if (monthDay === undefined) return null;
-        if (nth[1].includes(String(Math.ceil(monthDay / 7)))) closedDays.add(parseDayToken(nth[2]));
-        continue;
+      let days = closedMatch[1];
+      const nth = nthDay(days, monthDay); // "Closed 2nd & 4th Sun", "Closed 3rd Wed, Sat–Sun & US holidays"
+      if (nth) {
+        if (nth.today === null) return null;
+        if (nth.today) closedDays.add(nth.day);
+        if (!nth.rest) continue;
+        days = nth.rest;
       }
-      const dayIndices = parseDaySpec(closedMatch[1]);
+      const dayIndices = parseDaySpec(days);
       if (dayIndices === null) return null;
       for (const d of dayIndices) closedDays.add(d);
       continue;
@@ -200,6 +210,18 @@ function parseHoursString(hoursStr, month, monthDay){
       const tr = parseTimeRanges(otherMatch[1]);
       if (tr === null) return null;
       otherRanges = tr;
+      continue;
+    }
+    const some = nthDay(group, monthDay); // "1st Sun of the month 11:00–17:00", "2nd & 4th Sat 10:00–16:00": closed on the others
+    if (some) {
+      const timeRanges = parseTimeRanges(some.rest);
+      if (some.today === null || timeRanges === null) return null;
+      if (seasonal) withSeason++; else withoutSeason++;
+      if (skip) continue;
+      onSomeWeeks.add(some.day);
+      if (!some.today) continue;
+      if (fromGeneric[some.day]) { schedule[some.day] = []; delete fromGeneric[some.day]; }
+      schedule[some.day] = (schedule[some.day] || []).concat(timeRanges);
       continue;
     }
     const digitMatch = group.match(/\d/);
@@ -233,6 +255,7 @@ function parseHoursString(hoursStr, month, monthDay){
   if (otherRanges) {
     for (let d = 0; d < 7; d++) if (!schedule[d] && !closedDays.has(d)) schedule[d] = otherRanges.slice();
   }
+  for (const d of onSomeWeeks) if (!schedule[d]) schedule[d] = [];
   for (const d of closedDays) schedule[d] = [];
   if (closedOther) for (let d = 0; d < 7; d++) if (!schedule[d]) schedule[d] = [];
   if (closedNow) for (let d = 0; d < 7; d++) schedule[d] = [];
@@ -425,7 +448,7 @@ function openState(place, baseKey, timeZone, now){
 function hoursLines(hours){
   const isPeriod = (text) => text && periodContains(text, 0, 1) !== null, lines = [];
   for (const part of String(hours || "").split(/\s*·\s*/)) {
-    const front = part.match(/^([^:]{3,20}?):\s*(?=[a-z])/i), behind = part.match(/\(([^)]*)\)$/), closed = part.match(/^closed\s+(.+)$/i);
+    const front = part.match(/^([^:]{3,20}?):\s*(?=[a-z]|\d(?:st|nd|rd|th)\b)/i), behind = part.match(/\(([^)]*)\)$/), closed = part.match(/^closed\s+(.+)$/i);
     if (!lines.length || [front, behind, closed].some(m => m && isPeriod(m[1]))) lines.push(part);
     else lines[lines.length - 1] += " · " + part;
   }
