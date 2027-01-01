@@ -13,6 +13,7 @@
 //   "Daily 9:00–18:00 (Apr–Oct) · 9:00–17:00 (Nov–Mar)"
 //   "Daily 9:00–17:00 (Apr–Oct) · Closed Nov–Mar"          "Daily 9:00–17:00 · Closed Dec 30–Jan 3"
 //   "Apr–Oct: Mon–Sat 9:00–17:00 · Sun 10:00–17:00 · Nov–Mar: Sat 10:00–14:00"
+//   "Daily 10:00–23:00 · Closed 2nd & 4th Sun"             (big stores in Korea)
 //   "Mon 5-24 · Tue-Thu 24hrs · Sat open 24 hours"
 //   "Office: Mon–Fri 9:30–18:00"      (a single leading label is dropped)
 //
@@ -178,6 +179,12 @@ function parseHoursString(hoursStr, month, monthDay){
       if (inside === "unknown") return null;
       if (inside !== null) { closedNow = closedNow || inside; continue; }
       if (skip) continue;
+      const nth = closedMatch[1].match(/^((?:\d(?:st|nd|rd|th)\s*(?:,|&|and)?\s*)+)([a-z]+)$/i); // "Closed 2nd & 4th Sun"
+      if (nth && parseDayToken(nth[2]) !== null) {
+        if (monthDay === undefined) return null;
+        if (nth[1].includes(String(Math.ceil(monthDay / 7)))) closedDays.add(parseDayToken(nth[2]));
+        continue;
+      }
       const dayIndices = parseDaySpec(closedMatch[1]);
       if (dayIndices === null) return null;
       for (const d of dayIndices) closedDays.add(d);

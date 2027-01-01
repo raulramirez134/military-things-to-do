@@ -83,6 +83,11 @@ const CASES = [
   ["Nov 28–Jan 9: daily 11:00–19:00 · Closed Dec 24–25", 4, "12:00", 12, false, 24],
   ["Nov 28–Jan 9: daily 11:00–19:00 · Closed Dec 24–25", 4, "12:00", 1, true, 9],
   ["Nov 28–Jan 9: daily 11:00–19:00 · Closed Dec 24–25", 4, "12:00", 2, null, 9],
+  ["Daily 10:00–23:00 · Closed 2nd & 4th Sun", 0, "12:00", 1, true, 3],
+  ["Daily 10:00–23:00 · Closed 2nd & 4th Sun", 0, "12:00", 1, false, 10],
+  ["Daily 10:00–23:00 · Closed 2nd & 4th Sun", 0, "12:00", 1, true, 17],
+  ["Daily 10:00–23:00 · Closed 2nd & 4th Sun", 6, "12:00", 1, true, 9],
+  ["Daily 10:00–23:00 · Closed 2nd & 4th Sun", 0, "12:00", 1, null],
   // a season in front holds until the next one
   ["Apr–Oct: Mon–Sat 9:00–16:30 · Sun 10:00–16:30 · Nov–Mar: Thu–Sat 9:00–15:00", 3, "12:00", 7, true],
   ["Apr–Oct: Mon–Sat 9:00–16:30 · Sun 10:00–16:30 · Nov–Mar: Thu–Sat 9:00–15:00", 3, "12:00", 1, null],

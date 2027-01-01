@@ -199,4 +199,12 @@ module.exports = [
     what: "Four places with a note like \"(Fri/Sat until 20:00)\" were called \"Closed now\" while they were still open.", why: "Notes in brackets are skipped.",
     rule: "Different hours on some days are written out day by day, never as a note.", check: "static", says: /different hours in a note/,
     putBack: ({ edit }) => edit("data-yokota.js", (s) => s.replace(/(id:"tokyo-national-museum",[^\n]*?hours:")[^"]*"/, '$1Tue–Sun 9:30–17:00 (Fri/Sat until 20:00) · Closed Mon"')) },
+  { id: "place-gone-or-renamed", date: "2027-01-01", found: "while filling in opening hours",
+    what: "A pub near Camp Humphreys that has closed for good was still listed, a pet shop was listed as a zoo, and a storage company in Norfolk had its old name.", why: "A place was looked up once, when it was added, and never again.",
+    rule: "Places known to be gone, renamed or not what they seemed are on a list; none of them can come back.", check: "static", says: /"The Wolfhound Irish Pub" must not be listed/,
+    putBack: ({ edit }) => edit("data-humphreys.js", (s) => s.replace('name:"Backporch Bar"', 'name:"The Wolfhound Irish Pub"')) },
+  { id: "closing-day-lost-between-seasons", date: "2027-01-01", found: "while filling in opening hours",
+    what: "A place with summer and winter hours showed no badge on its closing day for half the year.", why: "\"Closed Mon\" at the end of the text was read as part of the winter hours.",
+    rule: "A closing day that holds all year stands in front of the seasons.", check: "static", says: /closing day .* counts for one season only/,
+    putBack: ({ edit }) => edit("data.js", (s) => s.replace(/(id:"kupferbergwerk-fischbach",[^\n]*?hours:")[^"]*"/, '$1Mar 15–Nov 1: Tue–Sun 10:00–17:00 · Nov 2–Mar 14: Tue–Sun 11:00–14:30 · Closed Mon"')) },
 ];
