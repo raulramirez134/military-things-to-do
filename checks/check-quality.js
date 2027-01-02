@@ -1,4 +1,4 @@
-// Base-quality checks (Q01-Q31, Q33-Q95): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
+// Base-quality checks (Q01-Q31, Q33-Q96): run when you create or edit a base. No browser, no network. Run: node checks/check-quality.js
 // Scope names start with the check id ("Q07 …") so a failure says exactly which rule it broke.
 // FAIL = broken for visitors/search engines. warn = quality to-do (never blocks a ship).
 const fs = require("fs");
@@ -409,9 +409,9 @@ for (const f of [...allPages, ...fs.readdirSync(ROOT).filter((x) => x.endsWith("
 
 // Q94 somebody looked up the hours of every place at the source, and not too long ago (checks/looked-up.json, written by checks/looked-up.js)
 {
-  const L = require("./looked-up"), known = L.read(), old = {}, tooOld = [];
+  const L = require("./looked-up"), known = L.hours.read(), old = {}, tooOld = [];
   for (const k of keys) for (const p of loadData(cfg.bases[k].data).places) {
-    const was = (known[k] || {})[p.id], now = L.fingerprint(p.hours);
+    const was = (known[k] || {})[p.id], now = L.hours.print(p);
     if (!was || was.print !== now) { R.fail("Q94 hours without a lookup", `${k}: "${p.id}" ${was ? `has new hours (${p.hours})` : "is new"}. Look them up on the place's own website, then run: node checks/looked-up.js ${p.id}`); continue; }
     if (!/\d:\d\d|\d\s*[–-]\s*\d|^Open 24 hours$/.test(p.hours || "")) continue; // a square, a trail, "by appointment": nothing that gets old
     const months = L.age(was.month);
@@ -420,6 +420,18 @@ for (const f of [...allPages, ...fs.readdirSync(ROOT).filter((x) => x.endsWith("
   if (tooOld.length) R.fail("Q94 hours too old", `nobody has looked up the hours of ${tooOld.length} place(s) for a year: ${tooOld.slice(0, 12).join(", ")}${tooOld.length > 12 ? " …" : ""}. Look them up, then run node checks/looked-up.js <id> <id> …`);
   const n = Object.entries(old).map(([k, ids]) => `${k} ${ids.length}`);
   if (n.length) R.warn("Q94 hours getting old", `looked up half a year ago or longer: ${n.join(", ")}. "node checks/looked-up.js --oldest 100" says which ones to do next`);
+}
+
+// Q96 somebody compared the pin of every place with its map entry: "Get directions" goes to the pin (checks/pins.json, written by checks/looked-up.js --pin)
+{
+  const L = require("./looked-up"), known = L.pins.read(), never = {};
+  for (const k of keys) for (const p of loadData(cfg.bases[k].data).places) {
+    const was = (known[k] || {})[p.id];
+    if (!was || was.print !== L.pins.print(p)) R.fail("Q96 pin without a lookup", `${k}: "${p.id}" ${was ? "has a moved pin" : "is new"} (${p.lat}, ${p.lng}). Compare it with the place's own map entry, then run: node checks/looked-up.js --pin ${p.id}`);
+    else if (was.month === "never") (never[k] = never[k] || []).push(p.id);
+  }
+  const n = Object.entries(never).map(([k, ids]) => `${k} ${ids.length}`);
+  if (n.length) R.warn("Q96 pins never compared", `nobody has compared these pins with the map yet: ${n.join(", ")}. "node checks/looked-up.js --pin --oldest 100" lists them`);
 }
 
 // Q95 the name says what a place is, and the category says something else: nobody finds the Main Exchange under Banking

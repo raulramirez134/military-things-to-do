@@ -223,4 +223,8 @@ module.exports = [
     what: "The Main Exchange at Ramstein, the biggest store on base, was filed under Banking, so nobody found it under Shopping.", why: "It was entered for its currency exchange, and nothing compared a place's name with its category.",
     rule: "A name that says what a place is (main exchange, commissary, post office, credit union, bowling, gym …) must stand in the category that fits, on every base.", check: "quality", says: /Q95[\s\S]*Ramstein Main Exchange/,
     putBack: ({ edit }) => edit("data.js", (s) => s.replace(/(id:"ramstein-main-exchange",[^\n]*?cat:")[^"]*"/, '$1banking"')) },
+  { id: "pin-in-the-wrong-place", date: "2027-01-02", found: "while comparing Fort Bragg and Norfolk with the map entries of their places",
+    what: "Chesapeake City Park's pin stood 3.6 km away from the park, Yorktown Battlefield's 1.5 km and Trader Joe's 1.2 km, and \"Get directions\" goes to the pin. Meineke in Norfolk had moved without anybody noticing.", why: "Pins worked out from an address or typed by hand were never compared with the map.",
+    rule: "Every pin has the month it was compared with the place's map entry. A new or moved pin without that comparison is refused, and pins never compared are counted in every check.", check: "quality", says: /Q96[\s\S]*chesapeake-city-park/,
+    putBack: ({ edit }) => edit("data-norfolk.js", (s) => s.replace(/(id:"chesapeake-city-park",[^\n]*?)lat:[-0-9.]+, lng:[-0-9.]+/, "$1lat:36.777, lng:-76.253")) },
 ];

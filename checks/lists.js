@@ -76,6 +76,9 @@ module.exports = {
   },
   // Q93: hours that are right today but have an end (id -> [look again from this day, what ends]). A warning from that day on, after 30 days nothing ships until it is done.
   lookAgain: {
+    "hampton-roads-naval-museum": ["2027-03-01", "it reopens in early March 2027 after the new exhibit is installed"],
+    "nauticus": ["2027-05-25", "the longer summer hours begin (August 2026: Mon–Sat 9:00–17:00, Sun 10:00–17:00)"],
+    "childrens-museum-of-virginia": ["2027-06-01", "in summer it also opened on Tuesdays (August 2026)"],
     "alpspitzbahn": ["2027-12-01", "the closing days in spring are those of 2027, the next ones are on other days"],
     "wild-ones-filipino-restobar-anjeongri": ["2027-01-05", "its Friday hours were looked up on a holiday"],
     "shaka-bar-anjeongri": ["2027-01-05", "its Friday hours were looked up on a holiday"],
